@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
-import type { ProductDiscount, PromotionProgram } from './types'
-import { errorMessage, money } from './types'
-import { a } from '../adminUi'
+import type { PanelCommon, ProductDiscount, PromotionProgram } from './types'
+import { NEW, errorMessage, money } from './types'
 import { buttonClass } from '../../components/ui'
 import { useDialog } from '../../state/DialogContext'
 import VariantPicker from '../components/VariantPicker'
 import { variantLabel, type VariantOption } from '../variants'
+import { DataTable, DetailCard, FormError, FormSection, Hint, MasterDetail } from './MasterDetail'
 
 interface ProductForm {
   promotionProgramId: string
@@ -16,48 +16,66 @@ interface ProductForm {
   limitQty: string
 }
 
-const EMPTY_FORM: ProductForm = {
-  promotionProgramId: '', variantId: '', kind: 'flash', amount: '', limitQty: '',
-}
+const EMPTY_FORM: ProductForm = { promotionProgramId: '', variantId: '', kind: 'flash', amount: '', limitQty: '' }
+const valueLabel = (d: ProductDiscount) => (d.flashPrice === null ? `Giảm ${d.discountPercent}%` : `Flash ${money.format(d.flashPrice)}`)
 
-interface Props {
-  token: string
+interface Props extends PanelCommon {
   programs: PromotionProgram[]
   discounts: ProductDiscount[]
-  onChanged: () => Promise<void>
 }
 
-export default function ProductDiscountManager({ token, programs, discounts, onChanged }: Props) {
+export default function ProductDiscountManager({ token, programs, discounts, selectedId, onSelect, onChanged }: Props) {
+  const [variants, setVariants] = useState<VariantOption[]>([])
+  useEffect(() => {
+    apiFetch<VariantOption[]>('/api/catalog/product-variants', {}, token).then(setVariants).catch(() => setVariants([]))
+  }, [token])
+  const current = discounts.find((discount) => discount.id === selectedId) ?? null
+  const open = selectedId === NEW || current !== null
+  const close = () => onSelect(null)
+  const nameOf = (discount: ProductDiscount) => {
+    const variant = variants.find((item) => item.id === discount.variantId)
+    return variant ? variantLabel(variant) : 'Sản phẩm'
+  }
+  return (
+    <MasterDetail
+      detailOpen={open}
+      onClose={close}
+      list={
+        <DataTable title="Flash Sale & giảm giá sản phẩm" count={discounts.length} addLabel="Thêm ưu đãi" onAdd={() => onSelect(NEW)}
+          compact={open} rows={discounts} rowId={(d) => d.id} selectedId={selectedId} onSelect={onSelect}
+          empty="Chưa có ưu đãi sản phẩm nào."
+          columns={[
+            { header: 'Sản phẩm', render: nameOf },
+            { header: 'Loại', render: (d) => (d.flashPrice === null ? 'Giảm %' : 'Flash Sale'), secondary: true, nowrap: true },
+            { header: 'Ưu đãi', render: (d) => (d.flashPrice === null ? `${d.discountPercent}%` : money.format(d.flashPrice)), nowrap: true },
+            { header: 'Đã bán', render: (d) => (d.limitQty === null ? '—' : `${d.soldQty}/${d.limitQty}`), nowrap: true },
+            { header: 'Chương trình', render: (d) => programs.find((p) => p.id === d.promotionProgramId)?.code ?? '—', secondary: true },
+          ]} />
+      }
+      detail={open ? <ProductForm key={selectedId} token={token} programs={programs} variants={variants} discount={current} onClose={close} onChanged={onChanged} /> : null}
+    />
+  )
+}
+
+function ProductForm({ token, programs, variants, discount, onClose, onChanged }: {
+  token: string
+  programs: PromotionProgram[]
+  variants: VariantOption[]
+  discount: ProductDiscount | null
+  onClose: () => void
+  onChanged: (selectId: string | null) => Promise<void>
+}) {
   const { confirm } = useDialog()
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<ProductForm>(EMPTY_FORM)
+  const [form, setForm] = useState<ProductForm>(() => discount ? {
+    promotionProgramId: discount.promotionProgramId, variantId: discount.variantId,
+    kind: discount.flashPrice === null ? 'percentage' : 'flash',
+    amount: String(discount.flashPrice ?? discount.discountPercent ?? ''), limitQty: discount.limitQty === null ? '' : String(discount.limitQty),
+  } : EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [variants, setVariants] = useState<VariantOption[]>([])
-
-  useEffect(() => {
-    apiFetch<VariantOption[]>('/api/catalog/product-variants', {}, token)
-      .then(setVariants)
-      .catch(() => setVariants([]))
-  }, [token])
-
-  const edit = (discount: ProductDiscount) => {
-    setEditingId(discount.id)
-    setForm({
-      promotionProgramId: discount.promotionProgramId,
-      variantId: discount.variantId,
-      kind: discount.flashPrice === null ? 'percentage' : 'flash',
-      amount: String(discount.flashPrice ?? discount.discountPercent ?? ''),
-      limitQty: discount.limitQty === null ? '' : String(discount.limitQty),
-    })
-    setError(null)
-  }
-
-  const reset = () => {
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setError(null)
-  }
+  const set = (patch: Partial<ProductForm>) => setForm((f) => ({ ...f, ...patch }))
+  const isFlash = form.kind === 'flash'
+  const locked = !!discount && discount.soldQty > 0
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -65,12 +83,11 @@ export default function ProductDiscountManager({ token, programs, discounts, onC
     if (!form.variantId) { setError('Chọn sản phẩm được ưu đãi.'); return }
     setBusy(true)
     setError(null)
-    const isFlash = form.kind === 'flash'
     try {
-      await apiFetch(
-        editingId ? `/marketing/product-discounts/${editingId}` : '/marketing/product-discounts',
+      const saved = await apiFetch<{ id: string }>(
+        discount ? `/marketing/product-discounts/${discount.id}` : '/marketing/product-discounts',
         {
-          method: editingId ? 'PUT' : 'POST',
+          method: discount ? 'PUT' : 'POST',
           body: JSON.stringify({
             promotionProgramId: form.promotionProgramId,
             variantId: form.variantId.trim(),
@@ -81,96 +98,72 @@ export default function ProductDiscountManager({ token, programs, discounts, onC
         },
         token,
       )
-      await onChanged()
-      reset()
+      await onChanged(discount?.id ?? saved?.id ?? null)
     } catch (cause) {
-      setError(errorMessage(cause, 'Không lưu được ưu đãi SKU'))
+      setError(errorMessage(cause, 'Không lưu được ưu đãi sản phẩm'))
     } finally {
       setBusy(false)
     }
   }
 
-  const remove = async (discount: ProductDiscount) => {
-    if (!(await confirm({ title: 'Xoá ưu đãi SKU này', message: 'Thao tác này không thể hoàn tác.', confirmLabel: 'Xoá', tone: 'danger' }))) return
+  const remove = async () => {
+    if (!discount) return
+    if (!(await confirm({ title: 'Xoá ưu đãi sản phẩm này', message: 'Thao tác này không thể hoàn tác.', confirmLabel: 'Xoá', tone: 'danger' }))) return
     setError(null)
     try {
       await apiFetch(`/marketing/product-discounts/${discount.id}`, { method: 'DELETE' }, token)
-      if (editingId === discount.id) reset()
-      await onChanged()
+      await onChanged(null)
     } catch (cause) {
-      setError(errorMessage(cause, 'Không xóa được ưu đãi SKU'))
+      setError(errorMessage(cause, 'Không xóa được ưu đãi sản phẩm'))
     }
   }
 
+  const variant = variants.find((item) => item.id === form.variantId)
   return (
-    <section className={`${a.card} mt-space-lg`}>
-      <h2 className="font-headline-md text-headline-md text-on-surface mb-space-md">Ưu đãi SKU / Flash Sale ({discounts.length})</h2>
-      <form onSubmit={save} className={a.formGrid}>
-        <label>
-          Chương trình
-          <select className={a.input} required value={form.promotionProgramId}
-            onChange={(event) => setForm({ ...form, promotionProgramId: event.target.value })}>
-            <option value="">Chọn chương trình</option>
-            {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Sản phẩm
-          <VariantPicker variants={variants.filter((variant) => variant.status === 'active' || variant.id === form.variantId)}
-            value={form.variantId} onChange={(variantId) => setForm({ ...form, variantId })} />
-        </label>
-        <label>
-          Kiểu ưu đãi
-          <select className={a.input} value={form.kind}
-            onChange={(event) => setForm({ ...form, kind: event.target.value as ProductForm['kind'], amount: '', limitQty: '' })}>
-            <option value="flash">Giá Flash Sale</option>
-            <option value="percentage">Giảm phần trăm</option>
-          </select>
-        </label>
-        <label>
-          {form.kind === 'flash' ? 'Giá Flash Sale' : 'Phần trăm giảm'}
-          <input className={a.input} type="number" required min="0.01"
-            max={form.kind === 'flash' ? '9999999999.99' : '100'} step="0.01"
-            value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
-        </label>
-        {form.kind === 'flash' && (
-          <label>
-            Giới hạn số lượng
-            <input className={a.input} type="number" required min="1" step="1"
-              value={form.limitQty} onChange={(event) => setForm({ ...form, limitQty: event.target.value })} />
+    <form onSubmit={save}>
+      <DetailCard
+        title={discount ? (variant ? variantLabel(variant) : 'Ưu đãi sản phẩm') : 'Ưu đãi sản phẩm mới'}
+        subtitle={discount ? valueLabel(discount) : 'Điền thông tin rồi bấm “Tạo ưu đãi”.'}
+        onClose={onClose}
+        footer={<>
+          {discount ? <button type="button" className={buttonClass('outline')} onClick={remove} disabled={locked}>Xoá</button> : <span />}
+          <div className="flex gap-space-sm">
+            <button type="button" className={buttonClass('outline')} onClick={onClose}>Huỷ</button>
+            <button type="submit" className={buttonClass('primary')} disabled={busy || locked || programs.length === 0}>{busy ? 'Đang lưu…' : discount ? 'Lưu thay đổi' : 'Tạo ưu đãi'}</button>
+          </div>
+        </>}
+      >
+        <FormError message={error} />
+        {locked && <p className="rounded-lg bg-primary-fixed/50 px-space-sm py-2 text-on-primary-fixed">Ưu đãi đã bán được {discount!.soldQty} sản phẩm nên không sửa hoặc xoá được.</p>}
+        <FormSection title="Áp dụng cho">
+          <label>Chương trình
+            <select required disabled={locked} value={form.promotionProgramId} onChange={(e) => set({ promotionProgramId: e.target.value })}>
+              <option value="">Chọn chương trình</option>
+              {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
+            </select>
           </label>
-        )}
-        {error && <p role="alert" className={a.formMessage}>{error}</p>}
-        <div className={a.formActions}>
-          <button className={buttonClass('primary')} type="submit" disabled={busy || programs.length === 0}>
-            {busy ? 'Đang lưu...' : editingId ? 'Lưu ưu đãi' : 'Thêm ưu đãi'}
-          </button>
-          {editingId && <button className={buttonClass('outline')} type="button" onClick={reset}>Huỷ sửa</button>}
-        </div>
-      </form>
-
-      <div className={a.tableWrap}>
-        <table className={a.table}>
-          <thead><tr><th>Chương trình</th><th>Sản phẩm</th><th>Mức giảm</th><th>Đã bán / Giới hạn</th><th>Thao tác</th></tr></thead>
-          <tbody>
-            {discounts.map((discount) => (
-              <tr key={discount.id}>
-                <td>{programs.find((program) => program.id === discount.promotionProgramId)?.code ?? '—'}</td>
-                <td>{(() => { const variant = variants.find((item) => item.id === discount.variantId); return variant ? variantLabel(variant) : <code>{discount.variantId}</code> })()}</td>
-                <td>{discount.flashPrice === null ? `${discount.discountPercent}%` : money.format(discount.flashPrice)}</td>
-                <td>{discount.limitQty === null ? '—' : `${discount.soldQty}/${discount.limitQty}`}</td>
-                <td>
-                  <div className={a.rowActions}>
-                    <button className={buttonClass('outline')} type="button" onClick={() => edit(discount)} disabled={discount.soldQty > 0}>Sửa</button>
-                    <button className={buttonClass('outline')} type="button" onClick={() => remove(discount)} disabled={discount.soldQty > 0}>Xóa</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {discounts.length === 0 && <tr><td colSpan={5}>Chưa có ưu đãi SKU nào.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </section>
+          <label>Sản phẩm (SKU)
+            <VariantPicker variants={variants.filter((v) => v.status === 'active' || v.id === form.variantId)} value={form.variantId} onChange={(variantId) => set({ variantId })} />
+          </label>
+        </FormSection>
+        <FormSection title="Mức ưu đãi">
+          <label>Kiểu ưu đãi
+            <select value={form.kind} disabled={locked} onChange={(e) => set({ kind: e.target.value as ProductForm['kind'], amount: '', limitQty: '' })}>
+              <option value="flash">Giá Flash Sale (giá cố định)</option>
+              <option value="percentage">Giảm phần trăm</option>
+            </select>
+          </label>
+          <label>{isFlash ? 'Giá Flash Sale (₫)' : 'Phần trăm giảm (%)'}
+            <input type="number" required min="0.01" max={isFlash ? '9999999999.99' : '100'} step="0.01" disabled={locked} value={form.amount} onChange={(e) => set({ amount: e.target.value })} />
+          </label>
+          {isFlash && (
+            <label>Số lượng bán ở giá Flash
+              <input type="number" required min="1" step="1" disabled={locked} value={form.limitQty} onChange={(e) => set({ limitQty: e.target.value })} />
+              <Hint>Hết số lượng này thì quay về giá thường.</Hint>
+            </label>
+          )}
+        </FormSection>
+      </DetailCard>
+    </form>
   )
 }

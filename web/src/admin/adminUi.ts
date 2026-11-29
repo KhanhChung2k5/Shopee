@@ -31,6 +31,8 @@ const labels = '[&_label]:flex [&_label]:flex-col [&_label]:gap-1 [&_label]:font
 
 export const a = {
   input: inputClass,
+  /** Style cho label + input/select bên trong một khối form tự bố cục (không kèm grid hay card). */
+  fields: cx(labels, controls),
   pageTitle: 'font-headline-lg text-headline-lg text-on-surface mb-space-lg',
   toolbar: 'flex flex-wrap items-center justify-between gap-space-md mb-space-md',
   card: 'bg-surface-container-lowest rounded-xl shadow-sm p-space-lg',

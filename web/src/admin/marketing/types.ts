@@ -69,3 +69,24 @@ export function toIso(value: string): string | null {
 export function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof ApiError ? cause.message : fallback
 }
+
+export type Phase = 'running' | 'upcoming' | 'ended'
+
+/** Giai đoạn của chương trình khuyến mãi theo thời gian hiện tại. */
+export function phaseOf(program: Pick<PromotionProgram, 'startAt' | 'endAt'>, now = Date.now()): Phase {
+  if (new Date(program.startAt).getTime() > now) return 'upcoming'
+  if (new Date(program.endAt).getTime() < now) return 'ended'
+  return 'running'
+}
+
+/** Mã chọn trong danh sách: 'new' = đang soạn bản ghi mới, null = chưa chọn gì. */
+export type Selection = string | null
+export const NEW = 'new'
+
+export interface PanelCommon {
+  token: string
+  selectedId: Selection
+  onSelect: (id: Selection) => void
+  /** Gọi sau khi lưu/xoá: tải lại dữ liệu rồi chọn bản ghi `selectId` (null = bỏ chọn). */
+  onChanged: (selectId: Selection) => Promise<void>
+}

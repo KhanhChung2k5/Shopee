@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
-import type { PromotionProgram, Voucher } from './types'
-import { dateTime, errorMessage, money, toIso, toLocalInput } from './types'
-import { a } from '../adminUi'
-import { buttonClass } from '../../components/ui'
+import type { PanelCommon, PromotionProgram, Voucher } from './types'
+import { NEW, dateTime, errorMessage, money, phaseOf, toIso, toLocalInput } from './types'
+import { buttonClass, cx } from '../../components/ui'
 import { fetchProducts, typeLabel, type CatalogProductSummary, type ProductType } from '../../lib/catalog'
 import { audienceLabel } from '../../lib/loyalty'
 import { useDialog } from '../../state/DialogContext'
+import { DataTable, DetailCard, FormError, FormSection, Hint, MasterDetail } from './MasterDetail'
 
 const PRODUCT_TYPES: ProductType[] = ['game_disc', 'controller', 'accessory']
 
@@ -18,7 +18,6 @@ interface VoucherForm {
   expiresAt: string
   targetProductTypes: string[]
   targetProductIds: string[]
-  /** '' = unlimited per buyer. */
   perCustomerLimit: string
   minOrderAmount: string
   maxDiscountAmount: string
@@ -28,37 +27,70 @@ interface VoucherForm {
 
 const EMPTY_FORM: VoucherForm = {
   promotionProgramId: '', code: '', type: 'percentage', value: '', expiresAt: '', targetProductTypes: [],
-  targetProductIds: [], perCustomerLimit: '1',
-  minOrderAmount: '', maxDiscountAmount: '', usageLimit: '', newCustomersOnly: false,
+  targetProductIds: [], perCustomerLimit: '1', minOrderAmount: '', maxDiscountAmount: '', usageLimit: '', newCustomersOnly: false,
 }
 
 const optionalNumber = (value: string) => (value.trim() === '' ? null : Number(value))
+const text = (value: number | null) => (value == null ? '' : String(value))
+const valueLabel = (v: Voucher) => (v.type === 'percentage' ? `Giảm ${v.value}%` : `Giảm ${money.format(v.value)}`)
 
-interface Props {
-  token: string
+interface Props extends PanelCommon {
   programs: PromotionProgram[]
   vouchers: Voucher[]
-  onChanged: () => Promise<void>
 }
 
-export default function VoucherManager({ token, programs, vouchers, onChanged }: Props) {
+export default function VoucherManager({ token, programs, vouchers, selectedId, onSelect, onChanged }: Props) {
+  const current = vouchers.find((voucher) => voucher.id === selectedId) ?? null
+  const open = selectedId === NEW || current !== null
+  const close = () => onSelect(null)
+  const programOf = (voucher: Voucher) => programs.find((program) => program.id === voucher.promotionProgramId)
+  return (
+    <MasterDetail
+      detailOpen={open}
+      onClose={close}
+      list={
+        <DataTable title="Voucher" count={vouchers.length} addLabel="Thêm voucher" onAdd={() => onSelect(NEW)}
+          compact={open} rows={vouchers} rowId={(v) => v.id} selectedId={selectedId} onSelect={onSelect}
+          empty="Chưa có voucher nào."
+          columns={[
+            { header: 'Mã', render: (v) => v.code, nowrap: true },
+            { header: 'Mức giảm', render: (v) => <>{valueLabel(v)}{v.maxDiscountAmount != null && <span className="block font-label-sm text-label-sm text-on-surface-variant">tối đa {money.format(v.maxDiscountAmount)}</span>}</> },
+            { header: 'Chương trình', render: (v) => programOf(v)?.name ?? '—', secondary: true },
+            { header: 'Đơn tối thiểu', render: (v) => (v.minOrderAmount != null ? money.format(v.minOrderAmount) : 'Mọi đơn'), secondary: true, nowrap: true },
+            { header: 'Đã dùng', render: (v) => (v.usageLimit != null ? `${v.usedCount}/${v.usageLimit}` : v.usedCount), nowrap: true },
+            { header: 'Hết hạn', render: (v) => (v.expiresAt ? dateTime.format(new Date(v.expiresAt)) : 'Theo chương trình'), secondary: true },
+          ]} />
+      }
+      detail={open ? <VoucherForm key={selectedId} token={token} programs={programs} voucher={current} onClose={close} onChanged={onChanged} /> : null}
+    />
+  )
+}
+
+function VoucherForm({ token, programs, voucher, onClose, onChanged }: {
+  token: string
+  programs: PromotionProgram[]
+  voucher: Voucher | null
+  onClose: () => void
+  onChanged: (selectId: string | null) => Promise<void>
+}) {
   const { confirm } = useDialog()
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<VoucherForm>(EMPTY_FORM)
+  const [form, setForm] = useState<VoucherForm>(() => voucher ? {
+    promotionProgramId: voucher.promotionProgramId, code: voucher.code, type: voucher.type, value: String(voucher.value),
+    expiresAt: toLocalInput(voucher.expiresAt), targetProductTypes: voucher.targetProductTypes ?? [], targetProductIds: voucher.targetProductIds ?? [],
+    perCustomerLimit: text(voucher.perCustomerLimit), minOrderAmount: text(voucher.minOrderAmount), maxDiscountAmount: text(voucher.maxDiscountAmount),
+    usageLimit: text(voucher.usageLimit), newCustomersOnly: voucher.newCustomersOnly,
+  } : EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const set = (patch: Partial<VoucherForm>) => setForm((f) => ({ ...f, ...patch }))
   const selectedProgram = programs.find((program) => program.id === form.promotionProgramId)
-  // Orders were priced with a used voucher's terms: only its expiry and total uses may still change.
-  const termsLocked = !!editingId && (vouchers.find((v) => v.id === editingId)?.usedCount ?? 0) > 0
-  const programOf = (voucher: Voucher) => programs.find((program) => program.id === voucher.promotionProgramId)
+  // Đơn đã tính theo điều khoản của voucher đã dùng: chỉ còn đổi được hạn, tổng lượt dùng và lượt mỗi khách.
+  const termsLocked = !!voucher && voucher.usedCount > 0
 
-  // Products a voucher can be limited to (the published catalogue), and a search box to pick them.
   const [products, setProducts] = useState<CatalogProductSummary[]>([])
   const [productQuery, setProductQuery] = useState('')
   useEffect(() => {
-    fetchProducts(new URLSearchParams({ page: '0', size: '500' }))
-      .then((page) => setProducts(page.content))
-      .catch(() => setProducts([]))
+    fetchProducts(new URLSearchParams({ page: '0', size: '500' })).then((page) => setProducts(page.content)).catch(() => setProducts([]))
   }, [])
   const productName = useMemo(() => new Map(products.map((p) => [p.id, p.name])), [products])
   const productMatches = useMemo(() => {
@@ -69,38 +101,6 @@ export default function VoucherManager({ token, programs, vouchers, onChanged }:
     ...f,
     targetProductIds: f.targetProductIds.includes(id) ? f.targetProductIds.filter((x) => x !== id) : [...f.targetProductIds, id],
   }))
-  const scopeOf = (voucher: Voucher) => {
-    const parts = [
-      ...(voucher.targetProductTypes ?? []).map((t) => typeLabel[t as ProductType] ?? t),
-      ...(voucher.targetProductIds ?? []).map((id) => productName.get(id) ?? 'Sản phẩm đã ẩn'),
-    ]
-    return parts.length ? parts.join(', ') : 'Mọi sản phẩm'
-  }
-
-  const edit = (voucher: Voucher) => {
-    setEditingId(voucher.id)
-    setForm({
-      promotionProgramId: voucher.promotionProgramId,
-      code: voucher.code,
-      type: voucher.type,
-      value: String(voucher.value),
-      expiresAt: toLocalInput(voucher.expiresAt),
-      targetProductTypes: voucher.targetProductTypes ?? [],
-      targetProductIds: voucher.targetProductIds ?? [],
-      perCustomerLimit: voucher.perCustomerLimit == null ? '' : String(voucher.perCustomerLimit),
-      minOrderAmount: voucher.minOrderAmount == null ? '' : String(voucher.minOrderAmount),
-      maxDiscountAmount: voucher.maxDiscountAmount == null ? '' : String(voucher.maxDiscountAmount),
-      usageLimit: voucher.usageLimit == null ? '' : String(voucher.usageLimit),
-      newCustomersOnly: voucher.newCustomersOnly,
-    })
-    setError(null)
-  }
-
-  const reset = () => {
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setError(null)
-  }
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -108,10 +108,10 @@ export default function VoucherManager({ token, programs, vouchers, onChanged }:
     setBusy(true)
     setError(null)
     try {
-      await apiFetch(
-        editingId ? `/marketing/vouchers/${editingId}` : '/marketing/vouchers',
+      const saved = await apiFetch<{ id: string }>(
+        voucher ? `/marketing/vouchers/${voucher.id}` : '/marketing/vouchers',
         {
-          method: editingId ? 'PUT' : 'POST',
+          method: voucher ? 'PUT' : 'POST',
           body: JSON.stringify({
             ...form,
             value: Number(form.value),
@@ -124,8 +124,7 @@ export default function VoucherManager({ token, programs, vouchers, onChanged }:
         },
         token,
       )
-      await onChanged()
-      reset()
+      await onChanged(voucher?.id ?? saved?.id ?? null)
     } catch (cause) {
       setError(errorMessage(cause, 'Không lưu được voucher'))
     } finally {
@@ -133,185 +132,141 @@ export default function VoucherManager({ token, programs, vouchers, onChanged }:
     }
   }
 
-  const remove = async (voucher: Voucher) => {
+  const remove = async () => {
+    if (!voucher) return
     if (!(await confirm({ title: 'Xoá voucher', message: <>Xoá voucher <strong>{voucher.code}</strong>? Khách sẽ không dùng được mã này nữa.</>, confirmLabel: 'Xoá', tone: 'danger' }))) return
     setError(null)
     try {
       await apiFetch(`/marketing/vouchers/${voucher.id}`, { method: 'DELETE' }, token)
-      if (editingId === voucher.id) reset()
-      await onChanged()
+      await onChanged(null)
     } catch (cause) {
       setError(errorMessage(cause, 'Không xóa được voucher'))
     }
   }
 
   return (
-    <section className={a.card}>
-      <h2 className="font-headline-md text-headline-md text-on-surface mb-space-md">Voucher ({vouchers.length})</h2>
-      {programs.length === 0 && <p>Tạo chương trình trước khi thêm voucher.</p>}
-      <form onSubmit={save} className={a.formGrid}>
-        <label>
-          Chương trình
-          <select className={a.input} required value={form.promotionProgramId} disabled={termsLocked}
-            onChange={(event) => setForm({ ...form, promotionProgramId: event.target.value })}>
-            <option value="">Chọn chương trình</option>
-            {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Mã voucher
-          <input className={a.input} required maxLength={50} pattern="[A-Za-z0-9_-]+" disabled={termsLocked}
-            value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} />
-        </label>
-        <label>
-          Kiểu giảm
-          <select className={a.input} value={form.type} disabled={termsLocked}
-            onChange={(event) => setForm({ ...form, type: event.target.value as Voucher['type'], maxDiscountAmount: '' })}>
-            <option value="percentage">Phần trăm</option>
-            <option value="fixed_amount">Số tiền</option>
-          </select>
-        </label>
-        <label>
-          Giá trị
-          <input className={a.input} type="number" required min="0.01" step="0.01"
-            max={form.type === 'percentage' ? '100' : '9999999999.99'} disabled={termsLocked}
-            value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} />
-        </label>
-        <label>
-          Đơn tối thiểu (tùy chọn)
-          <input className={a.input} type="number" min="0.01" step="0.01" max="9999999999.99" placeholder="Không giới hạn" disabled={termsLocked}
-            value={form.minOrderAmount} onChange={(event) => setForm({ ...form, minOrderAmount: event.target.value })} />
-        </label>
-        {form.type === 'percentage' && (
-          <label>
-            Giảm tối đa (tùy chọn)
-            <input className={a.input} type="number" min="0.01" step="0.01" max="9999999999.99" placeholder="Không giới hạn" disabled={termsLocked}
-              value={form.maxDiscountAmount} onChange={(event) => setForm({ ...form, maxDiscountAmount: event.target.value })} />
-          </label>
-        )}
-        <label>
-          Tổng lượt dùng (tùy chọn)
-          <input className={a.input} type="number" min="1" step="1" placeholder="Không giới hạn"
-            value={form.usageLimit} onChange={(event) => setForm({ ...form, usageLimit: event.target.value })} />
-        </label>
-        <label>
-          Số lượt mỗi khách
-          <input className={a.input} type="number" min="1" step="1" placeholder="Không giới hạn"
-            value={form.perCustomerLimit} onChange={(event) => setForm({ ...form, perCustomerLimit: event.target.value })} />
-          <span className="font-label-sm text-label-sm text-on-surface-variant">1 = mỗi khách dùng một lần · để trống = dùng nhiều lần</span>
-        </label>
-        <label className="flex items-center gap-space-xs self-end">
-          <input type="checkbox" checked={form.newCustomersOnly} disabled={termsLocked}
-            onChange={(event) => setForm({ ...form, newCustomersOnly: event.target.checked })} />
-          Chỉ khách hàng mới (đơn đầu tiên)
-        </label>
-        <label>
-          Hết hạn (tùy chọn)
-          <input className={a.input} type="datetime-local"
-            value={form.expiresAt} onChange={(event) => setForm({ ...form, expiresAt: event.target.value })} />
-        </label>
-        {selectedProgram && (
-          <p className="md:col-span-2 font-body-md text-body-md text-on-surface-variant">
-            Chương trình <strong>{selectedProgram.name}</strong> ({selectedProgram.programType}): {dateTime.format(new Date(selectedProgram.startAt))} → {dateTime.format(new Date(selectedProgram.endAt))}
-            {' · '}{audienceLabel(selectedProgram.targetLoyaltyTier)}. Hạn voucher phải nằm trong thời gian này.
+    <form onSubmit={save}>
+      <DetailCard
+        title={voucher ? voucher.code : 'Voucher mới'}
+        subtitle={voucher ? `${valueLabel(voucher)} · đã dùng ${voucher.usedCount}${voucher.usageLimit != null ? `/${voucher.usageLimit}` : ''} lượt` : 'Điền thông tin rồi bấm “Tạo voucher”.'}
+        onClose={onClose}
+        footer={<>
+          {voucher ? <button type="button" className={buttonClass('outline')} onClick={remove}>Xoá</button> : <span />}
+          <div className="flex gap-space-sm">
+            <button type="button" className={buttonClass('outline')} onClick={onClose}>Huỷ</button>
+            <button type="submit" className={buttonClass('primary')} disabled={busy || programs.length === 0}>{busy ? 'Đang lưu…' : voucher ? 'Lưu thay đổi' : 'Tạo voucher'}</button>
+          </div>
+        </>}
+      >
+        <FormError message={error} />
+        {programs.length === 0 && <p className="text-on-surface-variant">Cần tạo chương trình khuyến mãi trước khi thêm voucher.</p>}
+        {termsLocked && (
+          <p className="rounded-lg bg-primary-fixed/50 px-space-sm py-2 font-body-md text-body-md text-on-primary-fixed">
+            Voucher đã có đơn dùng nên chỉ đổi được hạn dùng, tổng lượt dùng và lượt mỗi khách. Muốn đổi mức giảm hay điều kiện, hãy tạo voucher mới.
           </p>
         )}
-        <fieldset className="md:col-span-2">
-          <legend className="font-label-md text-label-md text-on-surface-variant mb-1">Áp dụng cho loại sản phẩm (bỏ trống cả loại và sản phẩm = mọi sản phẩm)</legend>
-          <div className="flex flex-wrap gap-space-xs">
+        <FormSection title="Thông tin">
+          <label>Chương trình
+            <select required value={form.promotionProgramId} disabled={termsLocked} onChange={(e) => set({ promotionProgramId: e.target.value })}>
+              <option value="">Chọn chương trình</option>
+              {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
+            </select>
+          </label>
+          <label>Mã voucher
+            <input required maxLength={50} pattern="[A-Za-z0-9_-]+" placeholder="VD: GIAM50K" disabled={termsLocked} value={form.code} onChange={(e) => set({ code: e.target.value })} />
+          </label>
+          {selectedProgram && (
+            <p className="font-label-md text-label-md text-on-surface-variant sm:col-span-2">
+              Chương trình chạy {dateTime.format(new Date(selectedProgram.startAt))} → {dateTime.format(new Date(selectedProgram.endAt))} · {audienceLabel(selectedProgram.targetLoyaltyTier)}
+              {phaseOf(selectedProgram) === 'ended' && ' · đã kết thúc'}. Hạn voucher phải nằm trong thời gian này.
+            </p>
+          )}
+        </FormSection>
+        <FormSection title="Mức giảm">
+          <label>Kiểu giảm
+            <select value={form.type} disabled={termsLocked} onChange={(e) => set({ type: e.target.value as Voucher['type'], maxDiscountAmount: '' })}>
+              <option value="percentage">Phần trăm (%)</option>
+              <option value="fixed_amount">Số tiền cố định (₫)</option>
+            </select>
+          </label>
+          <label>{form.type === 'percentage' ? 'Phần trăm giảm (%)' : 'Số tiền giảm (₫)'}
+            <input type="number" required min="0.01" step="0.01" max={form.type === 'percentage' ? '100' : '9999999999.99'} disabled={termsLocked} value={form.value} onChange={(e) => set({ value: e.target.value })} />
+          </label>
+          {form.type === 'percentage' && (
+            <label>Giảm tối đa (₫)
+              <input type="number" min="0.01" step="0.01" max="9999999999.99" placeholder="Không giới hạn" disabled={termsLocked} value={form.maxDiscountAmount} onChange={(e) => set({ maxDiscountAmount: e.target.value })} />
+              <Hint>Để trống nếu không giới hạn.</Hint>
+            </label>
+          )}
+        </FormSection>
+        <FormSection title="Điều kiện sử dụng">
+          <label>Đơn tối thiểu (₫)
+            <input type="number" min="0.01" step="0.01" max="9999999999.99" placeholder="Mọi đơn" disabled={termsLocked} value={form.minOrderAmount} onChange={(e) => set({ minOrderAmount: e.target.value })} />
+          </label>
+          <label>Hết hạn
+            <input type="datetime-local" value={form.expiresAt} onChange={(e) => set({ expiresAt: e.target.value })} />
+            <Hint>Để trống = theo thời gian chương trình.</Hint>
+          </label>
+          <label>Tổng lượt dùng
+            <input type="number" min="1" step="1" placeholder="Không giới hạn" value={form.usageLimit} onChange={(e) => set({ usageLimit: e.target.value })} />
+          </label>
+          <label>Lượt dùng mỗi khách
+            <input type="number" min="1" step="1" placeholder="Không giới hạn" value={form.perCustomerLimit} onChange={(e) => set({ perCustomerLimit: e.target.value })} />
+            <Hint>1 = mỗi khách một lần · để trống = nhiều lần.</Hint>
+          </label>
+          <label className="!flex-row items-center gap-space-xs sm:col-span-2">
+            <input type="checkbox" checked={form.newCustomersOnly} disabled={termsLocked} onChange={(e) => set({ newCustomersOnly: e.target.checked })} />
+            Chỉ áp dụng cho khách hàng mới (đơn đầu tiên)
+          </label>
+        </FormSection>
+        <FormSection title="Phạm vi sản phẩm" hint="Không chọn gì = áp dụng mọi sản phẩm. Chọn loại và/hoặc sản phẩm cụ thể để giới hạn.">
+          <div className="flex flex-wrap gap-space-xs sm:col-span-2">
             {PRODUCT_TYPES.map((type) => {
               const on = form.targetProductTypes.includes(type)
               return (
-                <button key={type} type="button" className={buttonClass(on ? 'primary' : 'outline', 'sm')} aria-pressed={on} disabled={termsLocked}
-                  onClick={() => setForm({ ...form, targetProductTypes: on
-                    ? form.targetProductTypes.filter((t) => t !== type)
-                    : [...form.targetProductTypes, type] })}>
+                <button key={type} type="button" aria-pressed={on} disabled={termsLocked}
+                  className={buttonClass(on ? 'primary' : 'outline', 'sm')}
+                  onClick={() => set({ targetProductTypes: on ? form.targetProductTypes.filter((t) => t !== type) : [...form.targetProductTypes, type] })}>
                   {typeLabel[type]}
                 </button>
               )
             })}
           </div>
-        </fieldset>
-        <fieldset className="md:col-span-2">
-          <legend className="font-label-md text-label-md text-on-surface-variant mb-1">
-            Và/hoặc sản phẩm cụ thể ({form.targetProductIds.length} đã chọn): voucher giảm cho món thuộc loại đã chọn hoặc là sản phẩm đã chọn
-          </legend>
-          {form.targetProductIds.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mb-space-xs">
-              {form.targetProductIds.map((id) => (
-                <span key={id} className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2.5 py-0.5 font-label-md text-label-md text-on-primary-fixed">
-                  {productName.get(id) ?? 'Sản phẩm đã ẩn'}
-                  {!termsLocked && (
-                    <button type="button" aria-label={'Bỏ ' + (productName.get(id) ?? 'sản phẩm')} className="cursor-pointer" onClick={() => toggleProduct(id)}>
-                      <span className="material-symbols-outlined !text-sm">close</span>
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
-          {!termsLocked && (
-            <>
-              <input className={a.input} type="search" placeholder="Tìm sản phẩm theo tên…" value={productQuery}
-                onChange={(event) => setProductQuery(event.target.value)} />
-              <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-line divide-y divide-line">
-                {productMatches.length === 0 && <p className="px-space-sm py-2 text-on-surface-variant">Không có sản phẩm phù hợp.</p>}
-                {productMatches.map((p) => (
-                  <label key={p.id} className="!flex-row items-center gap-space-xs px-space-sm py-1.5 cursor-pointer hover:bg-surface-container-low">
-                    <input type="checkbox" checked={form.targetProductIds.includes(p.id)} onChange={() => toggleProduct(p.id)} />
-                    <span className="flex-1">{p.name}</span>
-                    <span className="font-label-sm text-label-sm text-on-surface-variant">{typeLabel[p.productType]}</span>
-                  </label>
+          <div className="sm:col-span-2">
+            {form.targetProductIds.length > 0 && (
+              <div className="mb-space-xs flex flex-wrap gap-1.5">
+                {form.targetProductIds.map((id) => (
+                  <span key={id} className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2.5 py-0.5 font-label-md text-label-md text-on-primary-fixed">
+                    {productName.get(id) ?? 'Sản phẩm đã ẩn'}
+                    {!termsLocked && (
+                      <button type="button" aria-label={'Bỏ ' + (productName.get(id) ?? 'sản phẩm')} className="cursor-pointer" onClick={() => toggleProduct(id)}>
+                        <span className="material-symbols-outlined !text-sm">close</span>
+                      </button>
+                    )}
+                  </span>
                 ))}
               </div>
-            </>
-          )}
-        </fieldset>
-        {termsLocked && (
-          <p className="md:col-span-2 font-body-md text-body-md text-on-surface-variant">
-            Voucher đã có đơn sử dụng nên chỉ đổi được hạn dùng, tổng lượt dùng và số lượt mỗi khách. Muốn đổi mức giảm hay điều kiện, hãy tạo voucher mới.
-          </p>
-        )}
-        {error && <p role="alert" className={a.formMessage}>{error}</p>}
-        <div className={a.formActions}>
-          <button className={buttonClass('primary')} type="submit" disabled={busy || programs.length === 0}>
-            {busy ? 'Đang lưu...' : editingId ? 'Lưu voucher' : 'Thêm voucher'}
-          </button>
-          {editingId && <button className={buttonClass('outline')} type="button" onClick={reset}>Huỷ sửa</button>}
-        </div>
-      </form>
-
-      <div className={a.tableWrap}>
-        <table className={a.table}>
-          <thead><tr><th>Mã</th><th>Chương trình</th><th>Khách hàng</th><th>Sản phẩm</th><th>Mức giảm</th><th>Điều kiện</th><th>Đã dùng</th><th>Hết hạn</th><th>Thao tác</th></tr></thead>
-          <tbody>
-            {vouchers.map((voucher) => (
-              <tr key={voucher.id}>
-                <td>{voucher.code}</td>
-                <td>{programOf(voucher)?.name ?? '—'}
-                  {programOf(voucher) && <span className="block text-on-surface-variant">{programOf(voucher)!.programType}</span>}</td>
-                <td>{audienceLabel(programOf(voucher)?.targetLoyaltyTier)}{voucher.newCustomersOnly && ' · Khách hàng mới'}</td>
-                <td>{scopeOf(voucher)}</td>
-                <td>{voucher.type === 'percentage' ? `${voucher.value}%` : money.format(voucher.value)}
-                  {voucher.maxDiscountAmount != null && <span className="block text-on-surface-variant">tối đa {money.format(voucher.maxDiscountAmount)}</span>}</td>
-                <td>{voucher.minOrderAmount != null ? `Đơn từ ${money.format(voucher.minOrderAmount)}` : 'Mọi đơn'}
-                  <span className="block text-on-surface-variant">
-                    {voucher.perCustomerLimit == null ? 'Mỗi khách dùng nhiều lần' : `Mỗi khách ${voucher.perCustomerLimit} lần`}
-                  </span></td>
-                <td>{voucher.usageLimit != null ? `${voucher.usedCount}/${voucher.usageLimit}` : voucher.usedCount}</td>
-                <td>{voucher.expiresAt ? dateTime.format(new Date(voucher.expiresAt)) : 'Theo chương trình'}</td>
-                <td>
-                  <div className={a.rowActions}>
-                    <button className={buttonClass('outline')} type="button" onClick={() => edit(voucher)}>Sửa</button>
-                    <button className={buttonClass('outline')} type="button" onClick={() => remove(voucher)}>Xóa</button>
+            )}
+            {!termsLocked && (
+              <>
+                <input type="search" placeholder="Tìm sản phẩm cụ thể theo tên…" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} />
+                {productQuery.trim() !== '' && (
+                  <div className="mt-1 max-h-48 divide-y divide-line overflow-y-auto rounded-lg border border-line">
+                    {productMatches.length === 0 && <p className="px-space-sm py-2 text-on-surface-variant">Không có sản phẩm phù hợp.</p>}
+                    {productMatches.map((p) => (
+                      <label key={p.id} className={cx('!flex-row cursor-pointer items-center gap-space-xs px-space-sm py-1.5 hover:bg-surface-container-low')}>
+                        <input type="checkbox" checked={form.targetProductIds.includes(p.id)} onChange={() => toggleProduct(p.id)} />
+                        <span className="flex-1 text-on-surface">{p.name}</span>
+                        <span className="font-label-sm text-label-sm text-on-surface-variant">{typeLabel[p.productType]}</span>
+                      </label>
+                    ))}
                   </div>
-                </td>
-              </tr>
-            ))}
-            {vouchers.length === 0 && <tr><td colSpan={9}>Chưa có voucher nào.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                )}
+              </>
+            )}
+          </div>
+        </FormSection>
+      </DetailCard>
+    </form>
   )
 }
