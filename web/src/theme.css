@@ -4,28 +4,26 @@
    updated to match, so this is the official token set going forward. */
 :root {
   color-scheme: light;
-  --color-primary: #F0562E;
-  --color-primary-dark: #D6431F;
-  --color-primary-light: #FFE9E1;
-  --color-on-primary: #FFFFFF;
+  --color-primary: #1f6477;
+  --color-primary-dark: #184f5f;
+  --color-primary-light: #d5e9ee;
+  --color-on-primary: #ffffff;
 
-  --color-trust: #16A34A;
-  --color-trust-light: #E7F7ED;
-  --color-urgent: #E11D48;
-  --color-urgent-light: #FDECEF;
+  --color-trust: #2f6b57;
+  --color-trust-light: #d3e8df;
+  --color-urgent: #a4432f;
+  --color-urgent-light: #f7e2dc;
 
-  /* Aurora accent — complementary electric blue paired with the orange
-     primary (classic blue-orange duotone), used sparingly for highlights:
-     active/focus accents, the flash-sale timer, glow accents. */
-  --color-accent: #0EA5E9;
-  --color-accent-light: #E0F4FE;
+  /* Quiet slate-blue accent beside the teal primary. */
+  --color-accent: #45617f;
+  --color-accent-light: #dbe5f0;
 
-  --color-background: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-foreground: #1E232A;
-  --color-muted-foreground: #64748B;
-  --color-border: #E2E8F0;
-  --color-ring: #F0562E;
+  --color-background: #f4f7f9;
+  --color-surface: #ffffff;
+  --color-foreground: #1b272e;
+  --color-muted-foreground: #4c5d67;
+  --color-border: #dde6eb;
+  --color-ring: #1f6477;
 
   --glass-bg: rgba(20, 20, 20, 0.05);
   --glass-border: rgba(20, 20, 20, 0.08);
@@ -52,11 +50,9 @@
 
   --container-w: 1280px;
 
-  /* Bold signature gradient (orange → hot pink) — used sparingly on the
-     highest-impact elements (primary CTA, hero numbers, Flash Sale title)
-     so the brand reads as vivid rather than a single flat hue everywhere. */
-  --gradient-brand: linear-gradient(135deg, var(--color-primary) 0%, #FF2E92 100%);
-  --gradient-fire: linear-gradient(90deg, var(--color-urgent) 0%, var(--color-primary) 100%);
+  /* Brand gradient stays inside one cool hue; warm colour is kept for prices and promotions. */
+  --gradient-brand: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+  --gradient-fire: var(--color-urgent);
 }
 
 /* Dark theme — default for this gaming-peripherals storefront (Steam/PS
@@ -64,25 +60,25 @@
    ThemeToggle + localStorage; see main.tsx for the initial data-theme set. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-primary: #FF7A52;
-  --color-primary-dark: #FFB199;
-  --color-primary-light: #3A2420;
-  --color-on-primary: #1A1A1A;
+  --color-primary: #7fc3d4;
+  --color-primary-dark: #b3d5de;
+  --color-primary-light: #1c414d;
+  --color-on-primary: #06303b;
 
-  --color-trust: #4ADE80;
-  --color-trust-light: #163826;
-  --color-urgent: #FB7185;
-  --color-urgent-light: #3A1720;
+  --color-trust: #8cc9b1;
+  --color-trust-light: #23483c;
+  --color-urgent: #eb9b86;
+  --color-urgent-light: #4a2a22;
 
-  --color-accent: #38BDF8;
-  --color-accent-light: #123246;
+  --color-accent: #a5bedb;
+  --color-accent-light: #2a3e55;
 
-  --color-background: #16181C;
-  --color-surface: #1F2126;
-  --color-foreground: #F2F3F5;
-  --color-muted-foreground: #9AA0AC;
-  --color-border: #2B2E36;
-  --color-ring: #FF7A52;
+  --color-background: #10191e;
+  --color-surface: #1a262d;
+  --color-foreground: #edf3f6;
+  --color-muted-foreground: #a3b4be;
+  --color-border: #2f404a;
+  --color-ring: #7fc3d4;
 
   --glass-bg: rgba(255, 255, 255, 0.06);
   --glass-border: rgba(255, 255, 255, 0.12);

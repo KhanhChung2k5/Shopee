@@ -29,7 +29,7 @@ export default function ProductTile({ product, index = 0 }: { product: CatalogPr
               </span>
             )}
             {discount != null && (
-              <span className="absolute top-2 right-2 bg-primary text-on-primary font-label-sm text-label-sm font-bold px-1.5 py-0.5 rounded">
+              <span className="absolute top-2 right-2 bg-sale text-on-sale font-label-sm text-label-sm font-bold px-1.5 py-0.5 rounded">
                 -{discount}%
               </span>
             )}
@@ -60,7 +60,7 @@ export default function ProductTile({ product, index = 0 }: { product: CatalogPr
         {/* Rating & Sold Count — real figures from orders and reviews */}
         <div className="flex items-center gap-space-xs font-label-sm text-label-sm text-on-surface-variant mb-space-sm">
           {product.ratingAverage != null && product.ratingCount > 0 ? (
-            <div className="flex items-center text-primary" title={`${product.ratingCount} đánh giá`}>
+            <div className="flex items-center text-star" title={`${product.ratingCount} đánh giá`}>
               <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
                 star
               </span>
@@ -76,7 +76,7 @@ export default function ProductTile({ product, index = 0 }: { product: CatalogPr
 
       <div>
         <div className="flex items-baseline gap-space-xs mb-space-sm">
-          <span className="font-price-lg text-price-lg text-primary">{formatPrice(product.price)}</span>
+          <span className="font-price-lg text-price-lg text-sale">{formatPrice(product.price)}</span>
           {discount != null && (
             <span className="font-label-sm text-label-sm text-outline line-through">{formatPrice(product.comparePrice)}</span>
           )}

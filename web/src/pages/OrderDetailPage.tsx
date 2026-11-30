@@ -466,7 +466,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 
 function Stars({ value }: { value: number }) {
   return (
-    <span className="flex text-primary" aria-label={`${value} sao`}>
+    <span className="flex text-star" aria-label={`${value} sao`}>
       {[1, 2, 3, 4, 5].map((star) => (
         <span key={star} aria-hidden="true" className="material-symbols-outlined text-base" style={star <= value ? { fontVariationSettings: "'FILL' 1" } : undefined}>star</span>
       ))}

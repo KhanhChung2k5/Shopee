@@ -231,7 +231,7 @@ export default function AdminOrdersPage() {
                     <td>
                       <span className={statusPillClass(ORDER_STATUS_TONE[o.status])}>{ORDER_STATUS_LABEL[o.status] ?? o.status}</span>
                       {isStaleOrder(o) && (
-                        <span className="block mt-0.5 font-label-sm text-label-sm text-[#EA580C] whitespace-nowrap">Treo {orderAgeDays(o)} ngày</span>
+                        <span className="block mt-0.5 font-label-sm text-label-sm text-sale whitespace-nowrap">Treo {orderAgeDays(o)} ngày</span>
                       )}
                     </td>
                   </tr>

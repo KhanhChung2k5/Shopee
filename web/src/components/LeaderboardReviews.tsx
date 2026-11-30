@@ -98,7 +98,7 @@ export default function LeaderboardReviews() {
                     </h4>
                     <p className="font-label-sm text-label-sm text-on-surface-variant">Đã bán {game.soldQuantity}</p>
                     {game.price != null && (
-                      <span className="font-price-md text-price-md text-primary">
+                      <span className="font-price-md text-price-md text-sale">
                         ₫{game.price.toLocaleString('vi-VN')}
                       </span>
                     )}
@@ -164,7 +164,7 @@ export default function LeaderboardReviews() {
                       </span>
                     </div>
 
-                    <div className="flex text-primary text-xs">
+                    <div className="flex text-star text-xs">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <span
                           key={star}

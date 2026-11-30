@@ -132,7 +132,7 @@ export function Field({ label, hint, children, className }: { label: ReactNode; 
   )
 }
 
-type Tone = 'neutral' | 'primary' | 'success' | 'info' | 'danger'
+type Tone = 'neutral' | 'primary' | 'success' | 'info' | 'danger' | 'sale'
 
 const TONES: Record<Tone, string> = {
   neutral: 'bg-surface-container-high text-on-surface',
@@ -140,6 +140,7 @@ const TONES: Record<Tone, string> = {
   success: 'bg-secondary-container text-on-secondary-container',
   info: 'bg-tertiary-fixed text-on-tertiary-fixed',
   danger: 'bg-error-container text-on-error-container',
+  sale: 'bg-sale-container text-on-sale-container',
 }
 
 export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
@@ -150,7 +151,7 @@ export function Badge({ tone = 'neutral', children, className }: { tone?: Tone; 
   )
 }
 
-export function Alert({ tone = 'danger', children, className }: { tone?: Exclude<Tone, 'neutral' | 'primary'>; children: ReactNode; className?: string }) {
+export function Alert({ tone = 'danger', children, className }: { tone?: Exclude<Tone, 'neutral' | 'primary' | 'sale'>; children: ReactNode; className?: string }) {
   const icon = tone === 'success' ? 'check_circle' : tone === 'info' ? 'info' : 'error'
   return (
     <div role={tone === 'danger' ? 'alert' : 'status'} className={cx('flex items-start gap-space-sm rounded-lg px-space-md py-space-sm font-body-md text-body-md', TONES[tone], className)}>
@@ -228,7 +229,7 @@ export function SummaryRow({ label, value, strong, className }: { label: ReactNo
   return (
     <div className={cx('flex items-baseline justify-between gap-space-md', strong ? 'pt-space-sm border-t border-line' : '', className)}>
       <span className={strong ? 'font-title-lg text-title-lg text-on-surface' : 'font-body-md text-body-md text-on-surface-variant'}>{label}</span>
-      <span className={strong ? 'font-price-lg text-price-lg text-primary' : 'font-title-md text-title-md text-on-surface'}>{value}</span>
+      <span className={strong ? 'font-price-lg text-price-lg text-sale' : 'font-title-md text-title-md text-on-surface'}>{value}</span>
     </div>
   )
 }

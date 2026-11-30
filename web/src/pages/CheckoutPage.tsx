@@ -787,7 +787,7 @@ function CheckoutContent({ token }: { token: string }) {
               <SummaryRow label="Phí giao hàng toàn quốc" value={<span className="text-secondary font-semibold">Miễn phí</span>} />
               <div className="pt-2 border-t border-line flex items-baseline justify-between">
                 <span className="font-headline-md text-headline-md text-on-surface font-bold">Tổng thanh toán:</span>
-                <span className="font-price-lg text-price-lg text-primary font-bold">{formatVnd(totalAmount)}</span>
+                <span className="font-price-lg text-price-lg text-sale font-bold">{formatVnd(totalAmount)}</span>
               </div>
             </div>
           </div>
@@ -987,7 +987,7 @@ function BankTransferQRView({ order }: { order: CreatedOrder }) {
               <div className="flex items-center justify-between p-space-sm rounded-lg bg-primary/5 border border-primary/20">
                 <div>
                   <span className="block font-label-sm text-label-sm text-on-surface-variant">Số tiền thanh toán</span>
-                  <span className="font-price-lg text-price-lg text-primary font-bold">{formatVnd(Number(order.totalAmount))}</span>
+                  <span className="font-price-lg text-price-lg text-sale font-bold">{formatVnd(Number(order.totalAmount))}</span>
                 </div>
                 <button
                   type="button"
@@ -1064,7 +1064,7 @@ function LinePrice({ line, fallback }: { line?: PreviewLine; fallback: number })
   const promoted = line.promotionKind != null && Number(line.unitPrice) < Number(line.listPrice)
   return (
     <div className="text-right whitespace-nowrap">
-      <strong className={`block font-price-md text-price-md ${promoted ? 'text-primary' : 'text-on-surface'}`}>
+      <strong className={`block font-price-md text-price-md ${promoted ? 'text-sale' : 'text-on-surface'}`}>
         {formatVnd(Number(line.lineTotal))}
       </strong>
       {promoted && (

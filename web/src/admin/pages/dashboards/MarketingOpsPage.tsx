@@ -113,8 +113,8 @@ export default function MarketingOpsPage() {
             <ChartTableSplit
               chart={
                 <HBars rows={[
-                  { label: 'Có khuyến mãi', value: data.withPromotion.revenue, display: formatVnd(data.withPromotion.revenue), color: '#7c3aed' },
-                  { label: 'Không khuyến mãi', value: data.withoutPromotion.revenue, display: formatVnd(data.withoutPromotion.revenue), color: '#64748b' },
+                  { label: 'Có khuyến mãi', value: data.withPromotion.revenue, display: formatVnd(data.withPromotion.revenue), color: '#7d7fb5' },
+                  { label: 'Không khuyến mãi', value: data.withoutPromotion.revenue, display: formatVnd(data.withoutPromotion.revenue), color: '#7a8c97' },
                 ]} />
               }
               table={
@@ -174,7 +174,7 @@ export default function MarketingOpsPage() {
                   label: row.label,
                   value: row.revenue,
                   display: `${formatVnd(row.revenue)} (${row.orders.toLocaleString('vi-VN')} đơn)`,
-                  color: row.key === 'product' ? '#0284c7' : row.key === 'invoice' ? '#16a34a' : '#7c3aed',
+                  color: row.key === 'product' ? '#2e7cb0' : row.key === 'invoice' ? '#3fa37c' : '#7d7fb5',
                 }))} />
               }
               table={
@@ -197,7 +197,7 @@ export default function MarketingOpsPage() {
                             <td className="font-medium">{row.label}</td>
                             <td className="text-right tabular-nums">{row.orders.toLocaleString('vi-VN')}</td>
                             <td className="text-right tabular-nums font-semibold">{formatVnd(row.revenue)}</td>
-                            <td className="text-right tabular-nums text-red-600">{formatVnd(row.discount)}</td>
+                            <td className="text-right tabular-nums text-error">{formatVnd(row.discount)}</td>
                             <td className="text-right tabular-nums">{pct(rate)}</td>
                           </tr>
                         )
@@ -224,7 +224,7 @@ export default function MarketingOpsPage() {
                     label: `${v.code} (${voucherValueLabel(v.type, v.value)})`,
                     value: v.revenue,
                     display: `${formatVnd(v.revenue)} · ${v.uses} lượt`,
-                    color: '#ea580c',
+                    color: '#d0694c',
                   }))} />
                 )
               }
@@ -265,13 +265,13 @@ export default function MarketingOpsPage() {
                             ) : (
                               <div className="min-w-20">
                                 <div className="h-2 rounded-full bg-surface-container">
-                                  <div className="h-2 rounded-full bg-[#ea580c]" style={{ width: `${Math.min(100, voucher.redemptionPct)}%` }} />
+                                  <div className="h-2 rounded-full bg-[#d0694c]" style={{ width: `${Math.min(100, voucher.redemptionPct)}%` }} />
                                 </div>
                                 <span className="font-label-sm text-label-sm tabular-nums">{pct(voucher.redemptionPct)}</span>
                               </div>
                             )}
                           </td>
-                          <td className="text-right tabular-nums text-red-600">{formatVnd(voucher.discountAmount ?? 0)}</td>
+                          <td className="text-right tabular-nums text-error">{formatVnd(voucher.discountAmount ?? 0)}</td>
                           <td className="text-right tabular-nums font-semibold">{formatVnd(voucher.revenue ?? 0)}</td>
                         </tr>
                       ))}
@@ -325,7 +325,7 @@ export default function MarketingOpsPage() {
                   label: RFM_LABEL[t.tier] ?? t.tier,
                   value: t.revenue,
                   display: `${formatVnd(t.revenue)} (${t.orders} đơn)`,
-                  color: '#0d9488',
+                  color: '#2b7386',
                 }))} />
               }
               table={
@@ -340,7 +340,7 @@ export default function MarketingOpsPage() {
                           <td className="font-medium">{RFM_LABEL[tier.tier] ?? tier.tier}</td>
                           <td className="text-right tabular-nums">{tier.orders.toLocaleString('vi-VN')}</td>
                           <td className="text-right tabular-nums font-semibold">{formatVnd(tier.revenue)}</td>
-                          <td className="text-right tabular-nums text-red-600">{formatVnd(tier.discount)}</td>
+                          <td className="text-right tabular-nums text-error">{formatVnd(tier.discount)}</td>
                         </tr>
                       ))}
                     </tbody>

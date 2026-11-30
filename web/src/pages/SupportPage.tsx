@@ -180,7 +180,7 @@ function Thread({ token, id, onChanged, onError }: { token: string; id: string; 
                 <p className="font-title-md text-title-md text-on-surface">Bạn hài lòng với hỗ trợ lần này chứ?</p>
                 <div className="flex justify-center gap-1">
                   {[1, 2, 3, 4, 5].map((s) => (
-                    <button key={s} type="button" aria-label={`${s} sao`} className="text-primary cursor-pointer hover:scale-110 transition-transform" onClick={() => void rate(s)}>
+                    <button key={s} type="button" aria-label={`${s} sao`} className="text-star cursor-pointer hover:scale-110 transition-transform" onClick={() => void rate(s)}>
                       <span className="material-symbols-outlined text-3xl">star</span>
                     </button>
                   ))}

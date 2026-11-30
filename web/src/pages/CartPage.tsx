@@ -204,7 +204,7 @@ export default function CartPage() {
                   </div>
                 </div>
                 <div className="w-full sm:w-auto flex sm:flex-col items-center sm:items-end justify-between gap-space-sm pt-space-xs sm:pt-0 border-t sm:border-t-0 border-line">
-                  <p className="font-price-md text-price-md text-primary whitespace-nowrap">
+                  <p className="font-price-md text-price-md text-sale whitespace-nowrap">
                     {formatVnd(line.product.price * line.quantity)}
                   </p>
                   <Button variant="ghost" size="sm" icon="delete" disabled={busy} onClick={() => void removeItem(line.id)}>

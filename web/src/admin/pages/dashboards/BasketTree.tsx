@@ -54,7 +54,7 @@ export default function BasketTree({ rootLabel, rootOrders, columns, loading, on
   return (
     <div ref={scrollerRef} className="basket-scroll pb-1">
       <div className="flex min-w-max items-start gap-2">
-        <button type="button" className="mt-8 w-32 shrink-0 rounded-lg border border-blue-200 bg-white px-3 py-3 text-left shadow-sm hover:border-[#2563eb]" onClick={onReset}>
+        <button type="button" className="mt-8 w-32 shrink-0 rounded-lg border border-line bg-white px-3 py-3 text-left shadow-sm hover:border-primary" onClick={onReset}>
           <div className="font-label-sm text-label-sm text-on-surface-variant">{rootLabel}</div>
           <div className="font-headline-md text-headline-md text-on-surface">{rootOrders.toLocaleString('vi-VN')}</div>
           <div className="font-label-sm text-label-sm text-on-surface-variant">đơn</div>
@@ -62,7 +62,7 @@ export default function BasketTree({ rootLabel, rootOrders, columns, loading, on
 
         {columns.map((column, index) => (
           <section key={column.key} className="flex shrink-0 items-start gap-2">
-            {index > 0 && <span className="mt-12 w-4 shrink-0 text-center font-title-md text-title-md text-[#2563eb]" aria-hidden="true">→</span>}
+            {index > 0 && <span className="mt-12 w-4 shrink-0 text-center font-title-md text-title-md text-primary" aria-hidden="true">→</span>}
             <div className="w-[260px] shrink-0">
               <h3 className="mb-2 h-6 truncate font-title-md text-title-md text-on-surface" title={column.title}>{column.title}</h3>
               {column.nodes.length === 0 ? (
@@ -78,14 +78,14 @@ export default function BasketTree({ rootLabel, rootOrders, columns, loading, on
                           disabled={!column.onPick}
                           title={`${node.label} · ${node.orders.toLocaleString('vi-VN')} đơn · ${shareText(node)}`}
                           onClick={() => column.onPick?.(node)}
-                          className={`block w-full rounded-md border px-2 py-1.5 text-left disabled:cursor-default ${selected ? 'border-[#2563eb] bg-blue-50' : 'border-transparent hover:bg-surface-container-low'}`}
+                          className={`block w-full rounded-md border px-2 py-1.5 text-left disabled:cursor-default ${selected ? 'border-primary bg-primary-fixed/50' : 'border-transparent hover:bg-surface-container-low'}`}
                         >
                           <span className="flex items-center justify-between gap-2">
                             <span className="min-w-0 flex-1 truncate font-body-md text-body-md text-on-surface">{node.label}</span>
                             <span className="shrink-0 font-label-sm text-label-sm tabular-nums text-on-surface">{shareText(node)}</span>
                           </span>
                           <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                            <span className="block h-full rounded-full bg-[#1e3a8a]" style={{ width: `${barWidth(node)}%` }} />
+                            <span className="block h-full rounded-full bg-primary" style={{ width: `${barWidth(node)}%` }} />
                           </span>
                         </button>
                       </li>

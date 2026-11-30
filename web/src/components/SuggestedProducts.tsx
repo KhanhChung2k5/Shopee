@@ -12,10 +12,10 @@ interface TabItem {
 }
 
 const TABS: TabItem[] = [
-  { id: 'all', label: 'Tất Cả', icon: '🔥' },
-  { id: 'controller', label: 'Tay Cầm Gaming', icon: '🎮' },
-  { id: 'game_disc', label: 'Đĩa Game', icon: '💿' },
-  { id: 'accessory', label: 'Phụ Kiện Console', icon: '🛡️' },
+  { id: 'all', label: 'Tất Cả', icon: 'apps' },
+  { id: 'controller', label: 'Tay Cầm Gaming', icon: 'sports_esports' },
+  { id: 'game_disc', label: 'Đĩa Game', icon: 'album' },
+  { id: 'accessory', label: 'Phụ Kiện Console', icon: 'headphones' },
 ]
 
 const PLATFORM_OPTIONS = [
@@ -239,7 +239,7 @@ export default function SuggestedProducts() {
                 type="button"
                 onClick={() => handleTabClick(tab.id)}
               >
-                <span>{tab.icon}</span>
+                <span className="material-symbols-outlined text-base" aria-hidden="true">{tab.icon}</span>
                 <span>{tab.label}</span>
                 <span
                   className={`text-xs px-1.5 py-0.5 rounded-full ${

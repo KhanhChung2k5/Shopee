@@ -26,7 +26,7 @@ const PAGE = 5
 
 function Stars({ value, size = 'text-base' }: { value: number; size?: string }) {
   return (
-    <span className="inline-flex text-primary" aria-label={`${value} trên 5 sao`}>
+    <span className="inline-flex text-star" aria-label={`${value} trên 5 sao`}>
       {[1, 2, 3, 4, 5].map((star) => (
         <span key={star} aria-hidden="true" className={`material-symbols-outlined ${size}`}
           style={star <= Math.round(value) ? { fontVariationSettings: "'FILL' 1" } : undefined}>star</span>

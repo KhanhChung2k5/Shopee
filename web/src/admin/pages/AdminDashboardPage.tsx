@@ -11,12 +11,12 @@ import { a } from '../adminUi'
 import { canAccessSection, type Department } from '../access'
 
 const ORDER_STATUS_COLOR: Record<OrderStatus, string> = {
-  pending: '#EAB308',
-  confirmed: '#38BDF8',
-  cancel_requested: '#F97316',
-  shipping: '#0EA5E9',
-  delivered: '#16A34A',
-  cancelled: '#DC2626',
+  pending: '#c49a3f',
+  confirmed: '#86b3cf',
+  cancel_requested: '#d0694c',
+  shipping: '#2e7cb0',
+  delivered: '#3fa37c',
+  cancelled: '#b8485c',
 }
 
 const QUICK_LINKS = [
@@ -95,7 +95,7 @@ export default function AdminDashboardPage() {
         </div>
         <div className={`${a.card} flex flex-col justify-center`}>
           <div className={a.statLabel}>Đã khoá</div>
-          <div className={`${a.statValue} !text-[#ca8a04]`}>{staff.filter((e) => e.status === 'locked').length}</div>
+          <div className={`${a.statValue} !text-[#8a6414]`}>{staff.filter((e) => e.status === 'locked').length}</div>
         </div>
         <div className={`${a.card} lg:col-span-3`}>
           <div className={`${a.statLabel} !mb-space-md`}>Nhân viên đang hoạt động theo bộ phận</div>
@@ -125,7 +125,7 @@ export default function AdminDashboardPage() {
         </div>
         <div className={`${a.card} flex flex-col justify-center`}>
           <div className={a.statLabel}>Đã khoá / đã xoá</div>
-          <div className={`${a.statValue} !text-[#ca8a04]`}>
+          <div className={`${a.statValue} !text-[#8a6414]`}>
             {locked} <span className="font-title-lg text-title-lg text-error">/ {deleted}</span>
           </div>
         </div>
@@ -133,11 +133,11 @@ export default function AdminDashboardPage() {
       )}
 
       {canSeeOrders && staleTotal > 0 && (
-      <div role="alert" className={`${a.card} mb-space-md border-l-4 !border-l-[#EA580C]`}>
+      <div role="alert" className={`${a.card} mb-space-md border-l-4 !border-l-sale`}>
         <div className="flex flex-wrap items-start justify-between gap-space-md">
           <div className="min-w-0">
             <div className="flex items-center gap-space-xs font-title-md text-title-md text-on-surface">
-              <span className="material-symbols-outlined text-[#EA580C]" aria-hidden="true">warning</span>
+              <span className="material-symbols-outlined text-sale" aria-hidden="true">warning</span>
               {staleTotal} đơn hàng đang bị treo, cần xử lý
             </div>
             <ul className="mt-space-xs space-y-0.5 font-body-md text-body-md text-on-surface-variant">
@@ -161,7 +161,7 @@ export default function AdminDashboardPage() {
         {orderStatusCounts.map(({ status, count }) => (
           <span
             key={status}
-            className="inline-flex items-center gap-1.5 px-space-md py-1.5 rounded-full font-label-md text-label-md text-[var(--pill-color)] bg-[color-mix(in_srgb,var(--pill-color)_14%,transparent)] border border-[color-mix(in_srgb,var(--pill-color)_35%,transparent)]"
+            className="inline-flex items-center gap-1.5 px-space-md py-1.5 rounded-full font-label-md text-label-md text-on-surface bg-[color-mix(in_srgb,var(--pill-color)_14%,transparent)] border border-[color-mix(in_srgb,var(--pill-color)_35%,transparent)]"
             style={{ '--pill-color': ORDER_STATUS_COLOR[status] } as CSSProperties}
           >
             {ORDER_STATUS_LABEL[status]} <strong className="font-extrabold">{count}</strong>
@@ -195,7 +195,7 @@ export default function AdminDashboardPage() {
           <DonutChart
             segments={[
               { label: 'Hoạt động', value: active, color: 'var(--st-secondary)' },
-              { label: 'Đã khoá', value: locked, color: '#EAB308' },
+              { label: 'Đã khoá', value: locked, color: '#c49a3f' },
               { label: 'Đã xoá', value: deleted, color: 'var(--st-error)' },
             ]}
           />
