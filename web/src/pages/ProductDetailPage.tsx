@@ -8,6 +8,7 @@ import { useCart } from '../state/CartContext'
 import { useAuth } from '../state/AuthContext'
 import FavoriteButton from '../components/FavoriteButton'
 import { useRecentlyViewed } from '../lib/savedProducts'
+import { useGoBack } from '../lib/shoppingTrail'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -27,6 +28,7 @@ const CONNECTION_LABELS: Record<NonNullable<CatalogProduct['connectionType']>, s
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const { addItem, buyNow, showToast, triggerFlyAnimation, error: cartError } = useCart()
   const { token } = useAuth()
   const [product, setProduct] = useState<CatalogProduct | null>(null)
@@ -163,6 +165,8 @@ export default function ProductDetailPage() {
 
   return (
     <Page>
+      <div className="flex flex-wrap items-center gap-space-sm">
+        <Button variant="outline" size="sm" icon="arrow_back" onClick={goBack}>Quay lại</Button>
       <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1 font-label-md text-label-md text-on-surface-variant">
         <Link className="hover:text-primary" to="/">Trang chủ</Link>
         <span className="material-symbols-outlined text-sm">chevron_right</span>
@@ -170,6 +174,7 @@ export default function ProductDetailPage() {
         <span className="material-symbols-outlined text-sm">chevron_right</span>
         <span className="text-on-surface truncate max-w-xs">{name}</span>
       </nav>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-desktop items-start">
         <Card className="lg:col-span-5 space-y-space-sm">
@@ -204,10 +209,10 @@ export default function ProductDetailPage() {
             {description && <p className="font-body-lg text-body-lg text-on-surface-variant whitespace-pre-line">{description}</p>}
 
             <div className="flex flex-wrap items-baseline gap-space-sm rounded-lg bg-surface-container-low px-space-md py-space-sm">
-              <span className="font-headline-lg text-headline-lg text-primary">{formatVnd(price)}</span>
+              <span className="font-headline-lg text-headline-lg text-sale">{formatVnd(price)}</span>
               {pct > 0 && <>
                 <span className="font-body-lg text-body-lg text-outline line-through">{formatVnd(comparePrice)}</span>
-                <Badge tone="primary" className="font-bold">-{pct}%</Badge>
+                <Badge tone="sale" className="font-bold">-{pct}%</Badge>
               </>}
             </div>
 
