@@ -6,10 +6,10 @@ import { buttonClass } from '../../components/ui'
 import LineChart from '../components/LineChart'
 import {
   CashFlowBarChart,
-  CategoryDrilldownPanel,
   ChartTableSplit,
   type CashFlowPoint,
 } from '../components/AnalyticsWidgets'
+import { CategoryDrilldownPanel } from '../components/CategoryDrilldownPanel'
 import { a, chipClass } from '../adminUi'
 import { canSeeInventoryReport, canSeeRevenueReport, type Department } from '../access'
 import { downloadCsv, isoDay, type InventoryReport, type RevenueDay, type RevenueReport } from '../reports'
@@ -235,7 +235,7 @@ function RevenueView({ report }: { report: RevenueReport }) {
         {stats.map((s) => (
           <div key={s.label} className={a.card}>
             <div className={a.statLabel}>{s.label}</div>
-            <div className={`font-headline-md text-headline-md tabular-nums ${s.tone === 'up' ? 'text-emerald-700' : s.tone === 'down' ? 'text-red-600' : 'text-on-surface'}`}>
+            <div className={`font-headline-md text-headline-md tabular-nums ${s.tone === 'up' ? 'text-secondary' : s.tone === 'down' ? 'text-error' : 'text-on-surface'}`}>
               {s.value}
             </div>
             {s.hint && <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">{s.hint}</p>}
@@ -244,7 +244,7 @@ function RevenueView({ report }: { report: RevenueReport }) {
       </div>
 
       {report.uncostedUnits > 0 && (
-        <p className="mb-space-md rounded-lg border border-[#ca8a04] bg-[color-mix(in_srgb,#ca8a04_10%,transparent)] px-space-md py-2 font-body-md text-body-md text-on-surface">
+        <p className="mb-space-md rounded-lg border border-star bg-[color-mix(in_srgb,var(--st-star)_10%,transparent)] px-space-md py-2 font-body-md text-body-md text-on-surface">
           {report.uncostedUnits.toLocaleString('vi-VN')} sản phẩm đã bán chưa có giá vốn (chưa có phiếu nhập được duyệt kèm đơn giá),
           nên giá vốn và lợi nhuận gộp đang thiếu phần này. Lập và duyệt phiếu nhập để có số liệu đầy đủ.
         </p>
@@ -302,20 +302,20 @@ function RevenueView({ report }: { report: RevenueReport }) {
                       {cashPoints.map((pt) => (
                         <tr key={pt.key}>
                           <td className="font-medium">{pt.label}</td>
-                          <td className="text-right tabular-nums text-emerald-700 font-medium">{formatVnd(pt.income)}</td>
-                          <td className="text-right tabular-nums text-red-600">{formatVnd(pt.importExpense)}</td>
+                          <td className="text-right tabular-nums text-secondary font-medium">{formatVnd(pt.income)}</td>
+                          <td className="text-right tabular-nums text-error">{formatVnd(pt.importExpense)}</td>
                           <td className="text-right tabular-nums text-on-surface-variant">{formatVnd(pt.refunds)}</td>
-                          <td className={`text-right tabular-nums font-semibold ${pt.net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                          <td className={`text-right tabular-nums font-semibold ${pt.net >= 0 ? 'text-secondary' : 'text-error'}`}>
                             {pt.net >= 0 ? '+' : ''}{formatVnd(pt.net)}
                           </td>
                         </tr>
                       ))}
                       <tr className="border-t-2 border-line bg-surface-container-low/60 font-bold">
                         <td>Tổng kỳ</td>
-                        <td className="text-right tabular-nums text-emerald-700">{formatVnd(report.revenue)}</td>
-                        <td className="text-right tabular-nums text-red-600">{formatVnd(importExpense)}</td>
+                        <td className="text-right tabular-nums text-secondary">{formatVnd(report.revenue)}</td>
+                        <td className="text-right tabular-nums text-error">{formatVnd(importExpense)}</td>
                         <td className="text-right tabular-nums">{formatVnd(report.refunds)}</td>
-                        <td className={`text-right tabular-nums ${netCashFlow >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                        <td className={`text-right tabular-nums ${netCashFlow >= 0 ? 'text-secondary' : 'text-error'}`}>
                           {netCashFlow >= 0 ? '+' : ''}{formatVnd(netCashFlow)}
                         </td>
                       </tr>
@@ -366,7 +366,7 @@ function RevenueView({ report }: { report: RevenueReport }) {
                       <td className="text-right tabular-nums">{d.orders}</td>
                       <td className="text-right tabular-nums font-medium">{formatVnd(d.netRevenue)}</td>
                       <td className="text-right tabular-nums text-on-surface-variant">{formatVnd(d.cogs)}</td>
-                      <td className={`text-right tabular-nums font-semibold ${d.grossProfit >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                      <td className={`text-right tabular-nums font-semibold ${d.grossProfit >= 0 ? 'text-secondary' : 'text-error'}`}>
                         {formatVnd(d.grossProfit)}
                       </td>
                     </tr>
@@ -380,8 +380,13 @@ function RevenueView({ report }: { report: RevenueReport }) {
 
       {/* 3. Doanh thu theo danh mục (Drilldown Quý -> Tháng -> Tuần) + Table kế bên */}
       <CategoryDrilldownPanel
+        key={`${report.from}_${report.to}`}
         title="Doanh thu theo từng danh mục (Drilldown Quý → Tháng → Tuần)"
+        from={report.from}
+        to={report.to}
         days={report.categoryDays ?? []}
+        orderDays={report.orderDays ?? []}
+        productDays={report.productDays ?? []}
       />
 
       {/* 4. Top 10 sản phẩm */}

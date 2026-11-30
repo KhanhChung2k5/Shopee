@@ -3,6 +3,7 @@ package com.chotomua.backend.modules.dashboard;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Doanh thu, Thu vs Chi và vận hành đơn trong kỳ (đơn tính theo ngày tạo, giờ Việt Nam).
@@ -30,6 +31,8 @@ public record SalesOpsReport(
         List<ProductType> byProductType,
         List<CategoryRow> byCategory,
         List<CategoryDay> categoryDays,
+        List<OrderDay> orderDays,
+        List<ProductDay> productDays,
         List<PaymentSlice> payments,
         List<RefundReason> refundReasons,
         List<Stage> stages
@@ -53,9 +56,15 @@ public record SalesOpsReport(
     public record CategoryRow(String categoryId, String categoryName, BigDecimal revenue, long orders, long units,
                               BigDecimal aov, BigDecimal sharePct) {}
 
-    /** Dữ liệu danh mục theo ngày để frontend drilldown Quý → Tháng → Tuần. */
-    public record CategoryDay(LocalDate day, String categoryId, String categoryName, BigDecimal revenue,
-                              long orders, long units) {}
+    /** Doanh thu theo ngày của ba loại sản phẩm (cùng định nghĩa với {@link ProductType}) để frontend chia Quý → Tháng → Tuần. */
+    public record CategoryDay(LocalDate day, String productType, BigDecimal revenue, long orders, long units) {}
+
+    /** Số đơn khác nhau trong ngày ở {@link CategoryDay}: một đơn có nhiều loại chỉ đếm một lần. */
+    public record OrderDay(LocalDate day, long orders) {}
+
+    /** Từng sản phẩm (gộp các phân loại) trong {@link CategoryDay}, để bảng chi tiết cộng theo mốc đang chọn. */
+    public record ProductDay(LocalDate day, UUID productId, String productName, String productType,
+                             BigDecimal revenue, long orders, long units) {}
 
     /** Một ô method × status của payments checkout. */
     public record PaymentSlice(String method, String status, long count, BigDecimal amount) {}

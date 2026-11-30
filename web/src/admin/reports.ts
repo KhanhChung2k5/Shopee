@@ -38,11 +38,20 @@ export interface RevenueCategoryRow {
 
 export interface RevenueCategoryDay {
   day: string
-  categoryId: string
-  categoryName: string
+  productType: string
+  revenue: number
   orders: number
   units: number
+}
+
+export interface RevenueProductDay {
+  day: string
+  productId: string
+  productName: string
+  productType: string
   revenue: number
+  orders: number
+  units: number
 }
 
 export interface RevenueReport {
@@ -63,6 +72,8 @@ export interface RevenueReport {
   topProducts: RevenueProduct[]
   byCategory: RevenueCategoryRow[]
   categoryDays: RevenueCategoryDay[]
+  orderDays: { day: string; orders: number }[]
+  productDays: RevenueProductDay[]
 }
 
 export interface InventoryLine {
