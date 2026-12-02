@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { buttonClass, cx } from '../../components/ui'
 import { a, statusPillClass } from '../adminUi'
 
@@ -86,10 +86,12 @@ export function DataTable<T>({ title, count, addLabel, onAdd, columns, rows, row
 }
 
 /** Nội dung chi tiết: tiêu đề cố định phía trên, các khối nhỏ ở giữa, thanh thao tác cố định phía dưới. */
-export function DetailCard({ title, badges, subtitle, onClose, children, footer }: {
+export function DetailCard({ title, badges, subtitle, backTo, onClose, children, footer }: {
   title: ReactNode
   badges?: ReactNode
   subtitle?: ReactNode
+  /** Tên bản ghi cha: hiện nút quay lại, và `onClose` sẽ đưa về bản ghi đó. */
+  backTo?: string
   onClose: () => void
   children: ReactNode
   footer: ReactNode
@@ -98,13 +100,18 @@ export function DetailCard({ title, badges, subtitle, onClose, children, footer 
     <div>
       <div className="sticky top-0 z-[1] flex items-start justify-between gap-space-sm border-b border-line bg-surface-container-lowest px-space-lg pb-space-sm pt-space-md">
         <div className="min-w-0">
+          {backTo && (
+            <button type="button" onClick={onClose} className="mb-1 inline-flex cursor-pointer items-center gap-1 font-label-md text-label-md font-semibold text-primary hover:underline">
+              <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>{backTo}
+            </button>
+          )}
           <div className="flex flex-wrap items-center gap-space-xs">
             <h2 className="!mb-0 font-headline-md text-headline-md">{title}</h2>
             {badges}
           </div>
-          {subtitle && <p className="mt-0.5 font-label-md text-label-md text-on-surface-variant">{subtitle} · Esc để đóng</p>}
+          {subtitle && <p className="mt-0.5 font-label-md text-label-md text-on-surface-variant">{subtitle} · Esc để {backTo ? 'quay lại' : 'đóng'}</p>}
         </div>
-        <button type="button" aria-label="Đóng chi tiết" title="Đóng (Esc)" onClick={onClose}
+        <button type="button" aria-label={backTo ? `Quay lại ${backTo}` : 'Đóng chi tiết'} title={backTo ? 'Quay lại (Esc)' : 'Đóng (Esc)'} onClick={onClose}
           className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high">
           <span className="material-symbols-outlined">close</span>
         </button>
@@ -138,6 +145,11 @@ export function PhasePill({ phase }: { phase: PhaseKey }) {
   return <span className={statusPillClass(PHASE_TONE[phase])}>{PHASE_LABEL[phase]}</span>
 }
 
+/** Lỗi nằm đầu form còn nút Lưu / Xoá dính ở cuối: có lỗi thì cuộn tới để người dùng nhìn thấy. */
 export function FormError({ message }: { message: string | null }) {
-  return message ? <p role="alert" className="rounded-lg bg-error-container px-space-sm py-2 font-body-md text-body-md text-on-error-container">{message}</p> : null
+  const ref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [message])
+  return message ? <p ref={ref} role="alert" className="scroll-mt-28 rounded-lg bg-error-container px-space-sm py-2 font-body-md text-body-md text-on-error-container">{message}</p> : null
 }

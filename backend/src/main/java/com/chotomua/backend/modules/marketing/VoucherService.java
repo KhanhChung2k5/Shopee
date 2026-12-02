@@ -50,7 +50,7 @@ public class VoucherService {
         if (usages != null && usages.existsByVoucherId(id) && changesTerms(voucher, request, code)) {
             // Orders already priced with these terms; changing them would leave the campaign impossible to audit.
             throw new IllegalArgumentException(
-                    "Voucher đã có đơn sử dụng — chỉ được đổi hạn dùng, tổng lượt dùng và số lượt mỗi khách; muốn đổi điều kiện hãy tạo voucher mới");
+                    "Voucher đã có đơn sử dụng — chỉ được đổi hạn dùng, tổng lượt dùng và số lượt mỗi khách; nếu nhập nhầm, hãy ngừng phát hành mã này rồi tạo voucher mới");
         }
         voucher.update(request, code);
         return VoucherResponse.from(voucher, usages == null ? 0 : usages.countActiveUses(id));
@@ -77,7 +77,7 @@ public class VoucherService {
         Voucher voucher = requireVoucher(id);
         // Orders keep a record of the voucher they used; end it instead (an expiry date in the past).
         if (usages != null && usages.existsByVoucherId(id)) {
-            throw new IllegalArgumentException("Voucher đã được dùng cho đơn hàng nên không xoá được — hãy đặt hạn dùng để ngừng phát hành");
+            throw new IllegalArgumentException("Voucher đã từng được dùng cho đơn hàng (kể cả đơn đã huỷ) nên không xoá được — hãy ngừng phát hành mã này");
         }
         vouchers.delete(voucher);
     }

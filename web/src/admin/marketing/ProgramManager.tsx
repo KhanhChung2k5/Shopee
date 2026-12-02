@@ -1,10 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
 import type { PanelCommon, PromotionProgram } from './types'
 import { NEW, errorMessage, phaseOf, toIso, toLocalInput } from './types'
-import { buttonClass } from '../../components/ui'
+import { buttonClass, cx } from '../../components/ui'
+import { fetchAllProducts, type CatalogProductSummary } from '../../lib/catalog'
 import { LOYALTY_TIERS, audienceLabel } from '../../lib/loyalty'
 import { useDialog } from '../../state/DialogContext'
+import { statusPillClass } from '../adminUi'
+import type { VariantOption } from '../variants'
+import { InvoiceForm } from './InvoiceDiscountManager'
+import { ProductForm } from './ProductDiscountManager'
+import { ProgramOffers, ProgramProducts, type ProductCatalog } from './ProgramContents'
+import { EMPTY_CONTENT, offerSummary, scopeSummary, type ChildKind, type ProgramContent } from './programContent'
+import { VoucherForm } from './VoucherManager'
 import { DataTable, DetailCard, FormError, FormSection, Hint, MasterDetail, PhasePill } from './MasterDetail'
 
 const PROGRAM_TYPES: ReadonlyArray<readonly [string, string]> = [
@@ -14,7 +22,7 @@ const PROGRAM_TYPES: ReadonlyArray<readonly [string, string]> = [
   ['clearance', 'Xả hàng tồn'],
 ]
 
-interface ProgramForm {
+interface ProgramFormState {
   code: string
   name: string
   programType: string
@@ -23,63 +31,105 @@ interface ProgramForm {
   endAt: string
 }
 
-const EMPTY_FORM: ProgramForm = { code: '', name: '', programType: 'seasonal', targetLoyaltyTier: '', startAt: '', endAt: '' }
+const EMPTY_FORM: ProgramFormState = { code: '', name: '', programType: 'seasonal', targetLoyaltyTier: '', startAt: '', endAt: '' }
 
-export interface ProgramChildren { vouchers: number; productDiscounts: number; invoiceDiscounts: number }
+const DETAIL_TABS = [['offers', 'Ưu đãi'], ['products', 'Sản phẩm áp dụng'], ['settings', 'Thiết lập']] as const
+type DetailTab = (typeof DETAIL_TABS)[number][0]
 
 interface Props extends PanelCommon {
   programs: PromotionProgram[]
-  counts: Record<string, ProgramChildren>
-  /** Nhảy sang tab khác để xem/thêm nội dung của chương trình. */
-  onJump: (tab: 'vouchers' | 'productDiscounts' | 'invoiceDiscounts') => void
+  /** Ưu đãi theo mã chương trình (không theo ô tìm kiếm). */
+  contents: Record<string, ProgramContent>
+  /** Mở tab riêng của loại ưu đãi, lọc sẵn theo chương trình. */
+  onJump: (kind: ChildKind, programId: string) => void
 }
 
 const shortDate = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' })
 
-export default function ProgramManager({ token, programs, counts, selectedId, onSelect, onChanged, onJump }: Props) {
+export default function ProgramManager({ token, programs, contents, selectedId, onSelect, onChanged, onJump }: Props) {
+  const [variants, setVariants] = useState<VariantOption[] | null>(null)
+  const [products, setProducts] = useState<CatalogProductSummary[] | null>(null)
+  useEffect(() => {
+    apiFetch<VariantOption[]>('/api/catalog/product-variants', {}, token).then(setVariants).catch(() => setVariants(null))
+    fetchAllProducts().then(setProducts).catch(() => setProducts(null))
+  }, [token])
+
+  // Ưu đãi đang mở bên trong chương trình (form con); chỉ có hiệu lực với đúng chương trình đang chọn.
+  const [openChild, setOpenChild] = useState<{ programId: string; kind: ChildKind; id: string } | null>(null)
   const current = programs.find((program) => program.id === selectedId) ?? null
+  const child = current && openChild?.programId === current.id ? openChild : null
   const open = selectedId === NEW || current !== null
-  const close = () => onSelect(null)
+  const closeChild = () => setOpenChild(null)
+  const select = (id: string | null) => { closeChild(); onSelect(id) }
+  const close = () => select(null)
+
+  const childForm = (program: PromotionProgram, { kind, id }: { kind: ChildKind; id: string }) => {
+    const content = contents[program.id] ?? EMPTY_CONTENT
+    const common = {
+      token, programs: [program], parent: program, onClose: closeChild,
+      // Lưu, ngừng hoặc xoá xong thì về lại chương trình.
+      onChanged: async () => { await onChanged(program.id); closeChild() },
+    }
+    const key = `${kind}:${id}`
+    if (kind === 'vouchers') return <VoucherForm key={key} {...common} voucher={content.vouchers.find((v) => v.id === id) ?? null} />
+    if (kind === 'productDiscounts') return <ProductForm key={key} {...common} variants={variants ?? []} discount={content.productDiscounts.find((d) => d.id === id) ?? null} />
+    return <InvoiceForm key={key} {...common} discount={content.invoiceDiscounts.find((d) => d.id === id) ?? null} />
+  }
+
   return (
     <MasterDetail
       detailOpen={open}
-      onClose={close}
+      onClose={child ? closeChild : close}
       list={
-        <DataTable title="Chương trình" count={programs.length} addLabel="Thêm chương trình" onAdd={() => onSelect(NEW)}
-          compact={open} rows={programs} rowId={(p) => p.id} selectedId={selectedId} onSelect={onSelect}
+        <DataTable title="Chương trình" count={programs.length} addLabel="Thêm chương trình" onAdd={() => select(NEW)}
+          compact={open} rows={programs} rowId={(p) => p.id} selectedId={selectedId} onSelect={select}
           empty="Chưa có chương trình nào."
           columns={[
             { header: 'Mã', render: (p) => p.code, nowrap: true },
             { header: 'Tên', render: (p) => p.name },
+            { header: 'Ưu đãi', render: (p) => offerSummary(contents[p.id] ?? EMPTY_CONTENT) ?? <span className={statusPillClass('locked')}>Chưa có ưu đãi</span> },
+            { header: 'Áp dụng cho', render: (p) => scopeSummary(contents[p.id] ?? EMPTY_CONTENT, variants), secondary: true },
             { header: 'Khách hàng', render: (p) => audienceLabel(p.targetLoyaltyTier), secondary: true },
-            { header: 'Thời gian', render: (p) => `${shortDate.format(new Date(p.startAt))} – ${shortDate.format(new Date(p.endAt))}`, nowrap: true },
-            { header: 'Trạng thái', render: (p) => <PhasePill phase={phaseOf(p)} /> },
+            { header: 'Thời gian', render: (p) => `${shortDate.format(new Date(p.startAt))} – ${shortDate.format(new Date(p.endAt))}`, secondary: true, nowrap: true },
+            { header: 'Trạng thái', render: (p) => <PhasePill phase={phaseOf(p)} />, nowrap: true },
           ]} />
       }
       detail={open ? (
-        <ProgramForm key={selectedId} token={token} program={current} childCounts={current ? counts[current.id] : undefined}
-          onClose={close} onChanged={onChanged} onJump={onJump} />
+        <>
+          {/* Ẩn chứ không gỡ, để phần Thiết lập đang sửa dở không mất khi mở một ưu đãi. */}
+          <div hidden={child !== null}>
+            <ProgramForm key={selectedId} token={token} program={current} content={(current && contents[current.id]) ?? EMPTY_CONTENT}
+              catalog={{ variants, products }} onClose={close} onChanged={onChanged} onJump={onJump}
+              onOpen={(kind, id) => current && setOpenChild({ programId: current.id, kind, id })} />
+          </div>
+          {current && child && childForm(current, child)}
+        </>
       ) : null}
     />
   )
 }
 
-function ProgramForm({ token, program, childCounts, onClose, onChanged, onJump }: {
+function ProgramForm({ token, program, content, catalog, onClose, onChanged, onOpen, onJump }: {
   token: string
   program: PromotionProgram | null
-  childCounts: ProgramChildren | undefined
+  content: ProgramContent
+  catalog: ProductCatalog
   onClose: () => void
   onChanged: (selectId: string | null) => Promise<void>
-  onJump: (tab: 'vouchers' | 'productDiscounts' | 'invoiceDiscounts') => void
+  onOpen: (kind: ChildKind, id: string) => void
+  onJump: (kind: ChildKind, programId: string) => void
 }) {
   const { confirm } = useDialog()
-  const [form, setForm] = useState<ProgramForm>(() => program ? {
+  const [form, setForm] = useState<ProgramFormState>(() => program ? {
     code: program.code, name: program.name, programType: program.programType,
     targetLoyaltyTier: program.targetLoyaltyTier ?? '', startAt: toLocalInput(program.startAt), endAt: toLocalInput(program.endAt),
   } : EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const set = (patch: Partial<ProgramForm>) => setForm((f) => ({ ...f, ...patch }))
+  const set = (patch: Partial<ProgramFormState>) => setForm((f) => ({ ...f, ...patch }))
+  // Chương trình mới chỉ có phần Thiết lập; tạo xong mới thêm được ưu đãi.
+  const [detailTab, setDetailTab] = useState<DetailTab>('offers')
+  const tab = program ? detailTab : 'settings'
   const typeKnown = PROGRAM_TYPES.some(([code]) => code === form.programType)
 
   const save = async (event: FormEvent) => {
@@ -120,7 +170,7 @@ function ProgramForm({ token, program, childCounts, onClose, onChanged, onJump }
         badges={program && <PhasePill phase={phaseOf(program)} />}
         subtitle={program ? program.code : 'Điền thông tin rồi bấm “Tạo chương trình”'}
         onClose={onClose}
-        footer={<>
+        footer={tab !== 'settings' ? <><span /><button type="button" className={buttonClass('outline')} onClick={onClose}>Đóng</button></> : <>
           {program ? <button type="button" className={buttonClass('outline')} onClick={remove}>Xoá</button> : <span />}
           <div className="flex gap-space-sm">
             <button type="button" className={buttonClass('outline')} onClick={onClose}>Huỷ</button>
@@ -128,6 +178,22 @@ function ProgramForm({ token, program, childCounts, onClose, onChanged, onJump }
           </div>
         </>}
       >
+        {program && (
+          <div role="tablist" aria-label="Chi tiết chương trình" className="flex gap-space-xs overflow-x-auto border-b border-line">
+            {DETAIL_TABS.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setDetailTab(id)}
+                className={cx('-mb-px cursor-pointer whitespace-nowrap border-b-2 px-space-sm py-2 font-title-md text-title-md transition-colors',
+                  tab === id ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface')}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {program && tab === 'offers' && (
+          <ProgramOffers program={program} content={content} catalog={catalog} onOpen={onOpen} onJump={(kind) => onJump(kind, program.id)} />
+        )}
+        {program && tab === 'products' && <ProgramProducts program={program} content={content} catalog={catalog} />}
+        {tab === 'settings' && <>
         <FormError message={error} />
         <FormSection title="Thông tin chung">
           <label>Mã chương trình
@@ -142,7 +208,7 @@ function ProgramForm({ token, program, childCounts, onClose, onChanged, onJump }
               {PROGRAM_TYPES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
               {!typeKnown && <option value={form.programType}>{form.programType}</option>}
             </select>
-            <Hint>Chỉ để phân loại khi xem báo cáo.</Hint>
+            <Hint>Chỉ là nhãn phân loại, không giới hạn ưu đãi hay khách hàng.</Hint>
           </label>
           <label>Dành cho khách hàng
             <select value={form.targetLoyaltyTier} onChange={(e) => set({ targetLoyaltyTier: e.target.value })}>
@@ -159,16 +225,8 @@ function ProgramForm({ token, program, childCounts, onClose, onChanged, onJump }
             <input type="datetime-local" required value={form.endAt} onChange={(e) => set({ endAt: e.target.value })} />
           </label>
         </FormSection>
-        {program && childCounts && (
-          <FormSection title="Nội dung trong chương trình" hint="Bấm để chuyển sang tab tương ứng.">
-            <div className="flex flex-wrap gap-space-xs sm:col-span-2">
-              <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => onJump('vouchers')}>{childCounts.vouchers} voucher</button>
-              <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => onJump('productDiscounts')}>{childCounts.productDiscounts} ưu đãi sản phẩm</button>
-              <button type="button" className={buttonClass('secondary', 'sm')} onClick={() => onJump('invoiceDiscounts')}>{childCounts.invoiceDiscounts} ưu đãi hóa đơn</button>
-            </div>
-          </FormSection>
-        )}
-        {program && <p className="font-label-md text-label-md text-on-surface-variant">Đối tượng hiện tại: {audienceLabel(program.targetLoyaltyTier)}.</p>}
+        {!program && <p className="font-label-md text-label-md text-on-surface-variant">Tạo chương trình xong, bạn thêm voucher, Flash Sale hoặc giảm giá hóa đơn ngay tại đây.</p>}
+        </>}
       </DetailCard>
     </form>
   )

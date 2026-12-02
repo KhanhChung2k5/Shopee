@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
-import type { PanelCommon, ProductDiscount, PromotionProgram } from './types'
-import { NEW, errorMessage, money } from './types'
+import type { PanelCommon, ProductDiscount, ProgramLink, PromotionProgram } from './types'
+import { NEW, errorMessage, money, productValue } from './types'
 import { buttonClass } from '../../components/ui'
 import { useDialog } from '../../state/DialogContext'
 import VariantPicker from '../components/VariantPicker'
 import { variantLabel, type VariantOption } from '../variants'
 import { DataTable, DetailCard, FormError, FormSection, Hint, MasterDetail } from './MasterDetail'
 
-interface ProductForm {
+interface ProductFormState {
   promotionProgramId: string
   variantId: string
   kind: 'percentage' | 'flash'
@@ -16,15 +16,14 @@ interface ProductForm {
   limitQty: string
 }
 
-const EMPTY_FORM: ProductForm = { promotionProgramId: '', variantId: '', kind: 'flash', amount: '', limitQty: '' }
-const valueLabel = (d: ProductDiscount) => (d.flashPrice === null ? `Giảm ${d.discountPercent}%` : `Flash ${money.format(d.flashPrice)}`)
+const EMPTY_FORM: ProductFormState = { promotionProgramId: '', variantId: '', kind: 'flash', amount: '', limitQty: '' }
 
-interface Props extends PanelCommon {
+interface Props extends PanelCommon, Pick<ProgramLink, 'defaultProgramId'> {
   programs: PromotionProgram[]
   discounts: ProductDiscount[]
 }
 
-export default function ProductDiscountManager({ token, programs, discounts, selectedId, onSelect, onChanged }: Props) {
+export default function ProductDiscountManager({ token, programs, discounts, defaultProgramId, selectedId, onSelect, onChanged }: Props) {
   const [variants, setVariants] = useState<VariantOption[]>([])
   useEffect(() => {
     apiFetch<VariantOption[]>('/api/catalog/product-variants', {}, token).then(setVariants).catch(() => setVariants([]))
@@ -52,12 +51,12 @@ export default function ProductDiscountManager({ token, programs, discounts, sel
             { header: 'Chương trình', render: (d) => programs.find((p) => p.id === d.promotionProgramId)?.code ?? '—', secondary: true },
           ]} />
       }
-      detail={open ? <ProductForm key={selectedId} token={token} programs={programs} variants={variants} discount={current} onClose={close} onChanged={onChanged} /> : null}
+      detail={open ? <ProductForm key={`${selectedId}:${defaultProgramId ?? ''}`} defaultProgramId={defaultProgramId} token={token} programs={programs} variants={variants} discount={current} onClose={close} onChanged={onChanged} /> : null}
     />
   )
 }
 
-function ProductForm({ token, programs, variants, discount, onClose, onChanged }: {
+export function ProductForm({ token, programs, variants, discount, defaultProgramId, parent, onClose, onChanged }: ProgramLink & {
   token: string
   programs: PromotionProgram[]
   variants: VariantOption[]
@@ -66,14 +65,14 @@ function ProductForm({ token, programs, variants, discount, onClose, onChanged }
   onChanged: (selectId: string | null) => Promise<void>
 }) {
   const { confirm } = useDialog()
-  const [form, setForm] = useState<ProductForm>(() => discount ? {
+  const [form, setForm] = useState<ProductFormState>(() => discount ? {
     promotionProgramId: discount.promotionProgramId, variantId: discount.variantId,
     kind: discount.flashPrice === null ? 'percentage' : 'flash',
     amount: String(discount.flashPrice ?? discount.discountPercent ?? ''), limitQty: discount.limitQty === null ? '' : String(discount.limitQty),
-  } : EMPTY_FORM)
+  } : { ...EMPTY_FORM, promotionProgramId: parent?.id ?? defaultProgramId ?? '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const set = (patch: Partial<ProductForm>) => setForm((f) => ({ ...f, ...patch }))
+  const set = (patch: Partial<ProductFormState>) => setForm((f) => ({ ...f, ...patch }))
   const isFlash = form.kind === 'flash'
   const locked = !!discount && discount.soldQty > 0
 
@@ -123,7 +122,8 @@ function ProductForm({ token, programs, variants, discount, onClose, onChanged }
     <form onSubmit={save}>
       <DetailCard
         title={discount ? (variant ? variantLabel(variant) : 'Ưu đãi sản phẩm') : 'Ưu đãi sản phẩm mới'}
-        subtitle={discount ? valueLabel(discount) : 'Điền thông tin rồi bấm “Tạo ưu đãi”.'}
+        subtitle={discount ? productValue(discount) : 'Điền thông tin rồi bấm “Tạo ưu đãi”.'}
+        backTo={parent?.name}
         onClose={onClose}
         footer={<>
           {discount ? <button type="button" className={buttonClass('outline')} onClick={remove} disabled={locked}>Xoá</button> : <span />}
@@ -137,7 +137,7 @@ function ProductForm({ token, programs, variants, discount, onClose, onChanged }
         {locked && <p className="rounded-lg bg-primary-fixed/50 px-space-sm py-2 text-on-primary-fixed">Ưu đãi đã bán được {discount!.soldQty} sản phẩm nên không sửa hoặc xoá được.</p>}
         <FormSection title="Áp dụng cho">
           <label>Chương trình
-            <select required disabled={locked} value={form.promotionProgramId} onChange={(e) => set({ promotionProgramId: e.target.value })}>
+            <select required disabled={locked || !!parent} value={form.promotionProgramId} onChange={(e) => set({ promotionProgramId: e.target.value })}>
               <option value="">Chọn chương trình</option>
               {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
             </select>
@@ -148,7 +148,7 @@ function ProductForm({ token, programs, variants, discount, onClose, onChanged }
         </FormSection>
         <FormSection title="Mức ưu đãi">
           <label>Kiểu ưu đãi
-            <select value={form.kind} disabled={locked} onChange={(e) => set({ kind: e.target.value as ProductForm['kind'], amount: '', limitQty: '' })}>
+            <select value={form.kind} disabled={locked} onChange={(e) => set({ kind: e.target.value as ProductFormState['kind'], amount: '', limitQty: '' })}>
               <option value="flash">Giá Flash Sale (giá cố định)</option>
               <option value="percentage">Giảm phần trăm</option>
             </select>

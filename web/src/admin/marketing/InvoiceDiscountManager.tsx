@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
-import type { InvoiceDiscount, PanelCommon, PromotionProgram } from './types'
-import { NEW, errorMessage, money } from './types'
+import type { InvoiceDiscount, PanelCommon, ProgramLink, PromotionProgram } from './types'
+import { NEW, errorMessage, invoiceValue, money } from './types'
 import { buttonClass } from '../../components/ui'
 import { useDialog } from '../../state/DialogContext'
 import { DataTable, DetailCard, FormError, FormSection, Hint, MasterDetail } from './MasterDetail'
 
-interface InvoiceForm {
+interface InvoiceFormState {
   promotionProgramId: string
   kind: 'percentage' | 'fixed_amount'
   value: string
@@ -14,16 +14,15 @@ interface InvoiceForm {
   maxDiscountAmount: string
 }
 
-const EMPTY_FORM: InvoiceForm = { promotionProgramId: '', kind: 'percentage', value: '', minOrderAmount: '', maxDiscountAmount: '' }
+const EMPTY_FORM: InvoiceFormState = { promotionProgramId: '', kind: 'percentage', value: '', minOrderAmount: '', maxDiscountAmount: '' }
 const optionalNumber = (value: string) => (value.trim() === '' ? null : Number(value))
-const valueLabel = (d: InvoiceDiscount) => (d.discountAmount === null ? `Giảm ${d.discountPercent}%` : `Giảm ${money.format(d.discountAmount)}`)
 
-interface Props extends PanelCommon {
+interface Props extends PanelCommon, Pick<ProgramLink, 'defaultProgramId'> {
   programs: PromotionProgram[]
   discounts: InvoiceDiscount[]
 }
 
-export default function InvoiceDiscountManager({ token, programs, discounts, selectedId, onSelect, onChanged }: Props) {
+export default function InvoiceDiscountManager({ token, programs, discounts, defaultProgramId, selectedId, onSelect, onChanged }: Props) {
   const current = discounts.find((discount) => discount.id === selectedId) ?? null
   const open = selectedId === NEW || current !== null
   const close = () => onSelect(null)
@@ -37,18 +36,18 @@ export default function InvoiceDiscountManager({ token, programs, discounts, sel
           compact={open} rows={discounts} rowId={(d) => d.id} selectedId={selectedId} onSelect={onSelect}
           empty="Chưa có ưu đãi hóa đơn nào."
           columns={[
-            { header: 'Mức giảm', render: valueLabel, nowrap: true },
+            { header: 'Mức giảm', render: invoiceValue, nowrap: true },
             { header: 'Chương trình', render: (d) => programOf(d)?.name ?? '—' },
             { header: 'Đơn tối thiểu', render: (d) => (d.minOrderAmount != null ? money.format(d.minOrderAmount) : 'Mọi đơn'), nowrap: true },
             { header: 'Giảm tối đa', render: (d) => (d.maxDiscountAmount != null ? money.format(d.maxDiscountAmount) : '—'), secondary: true, nowrap: true },
           ]} />
       }
-      detail={open ? <InvoiceForm key={selectedId} token={token} programs={programs} discount={current} onClose={close} onChanged={onChanged} /> : null}
+      detail={open ? <InvoiceForm key={`${selectedId}:${defaultProgramId ?? ''}`} defaultProgramId={defaultProgramId} token={token} programs={programs} discount={current} onClose={close} onChanged={onChanged} /> : null}
     />
   )
 }
 
-function InvoiceForm({ token, programs, discount, onClose, onChanged }: {
+export function InvoiceForm({ token, programs, discount, defaultProgramId, parent, onClose, onChanged }: ProgramLink & {
   token: string
   programs: PromotionProgram[]
   discount: InvoiceDiscount | null
@@ -56,16 +55,16 @@ function InvoiceForm({ token, programs, discount, onClose, onChanged }: {
   onChanged: (selectId: string | null) => Promise<void>
 }) {
   const { confirm } = useDialog()
-  const [form, setForm] = useState<InvoiceForm>(() => discount ? {
+  const [form, setForm] = useState<InvoiceFormState>(() => discount ? {
     promotionProgramId: discount.promotionProgramId,
     kind: discount.discountAmount === null ? 'percentage' : 'fixed_amount',
     value: String(discount.discountAmount ?? discount.discountPercent ?? ''),
     minOrderAmount: discount.minOrderAmount == null ? '' : String(discount.minOrderAmount),
     maxDiscountAmount: discount.maxDiscountAmount == null ? '' : String(discount.maxDiscountAmount),
-  } : EMPTY_FORM)
+  } : { ...EMPTY_FORM, promotionProgramId: parent?.id ?? defaultProgramId ?? '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const set = (patch: Partial<InvoiceForm>) => setForm((f) => ({ ...f, ...patch }))
+  const set = (patch: Partial<InvoiceFormState>) => setForm((f) => ({ ...f, ...patch }))
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -110,8 +109,9 @@ function InvoiceForm({ token, programs, discount, onClose, onChanged }: {
   return (
     <form onSubmit={save}>
       <DetailCard
-        title={discount ? valueLabel(discount) : 'Ưu đãi hóa đơn mới'}
+        title={discount ? invoiceValue(discount) : 'Ưu đãi hóa đơn mới'}
         subtitle={discount ? programs.find((p) => p.id === discount.promotionProgramId)?.name : 'Điền thông tin rồi bấm “Tạo ưu đãi”.'}
+        backTo={parent?.name}
         onClose={onClose}
         footer={<>
           {discount ? <button type="button" className={buttonClass('outline')} onClick={remove}>Xoá</button> : <span />}
@@ -124,7 +124,7 @@ function InvoiceForm({ token, programs, discount, onClose, onChanged }: {
         <FormError message={error} />
         <FormSection title="Chương trình">
           <label className="sm:col-span-2">Chương trình
-            <select required value={form.promotionProgramId} onChange={(e) => set({ promotionProgramId: e.target.value })}>
+            <select required disabled={!!parent} value={form.promotionProgramId} onChange={(e) => set({ promotionProgramId: e.target.value })}>
               <option value="">Chọn chương trình</option>
               {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
             </select>
@@ -132,7 +132,7 @@ function InvoiceForm({ token, programs, discount, onClose, onChanged }: {
         </FormSection>
         <FormSection title="Mức giảm">
           <label>Kiểu giảm
-            <select value={form.kind} onChange={(e) => set({ kind: e.target.value as InvoiceForm['kind'], value: '', maxDiscountAmount: '' })}>
+            <select value={form.kind} onChange={(e) => set({ kind: e.target.value as InvoiceFormState['kind'], value: '', maxDiscountAmount: '' })}>
               <option value="percentage">Phần trăm (%)</option>
               <option value="fixed_amount">Số tiền cố định (₫)</option>
             </select>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../state/AuthContext'
 import { apiFetch } from '../../lib/api'
-import ProgramManager, { type ProgramChildren } from '../marketing/ProgramManager'
+import ProgramManager from '../marketing/ProgramManager'
+import type { ProgramContent } from '../marketing/programContent'
 import VoucherManager from '../marketing/VoucherManager'
 import ProductDiscountManager from '../marketing/ProductDiscountManager'
 import InvoiceDiscountManager from '../marketing/InvoiceDiscountManager'
@@ -9,7 +10,7 @@ import type { InvoiceDiscount, Phase, ProductDiscount, PromotionProgram, Selecti
 import { errorMessage, phaseOf } from '../marketing/types'
 import { SearchBox, StatusFilter } from '../components/ListSearch'
 import { matches } from '../components/listSearchState'
-import { cx } from '../../components/ui'
+import { buttonClass, cx } from '../../components/ui'
 
 type PhaseFilter = 'all' | Phase
 type TabId = 'programs' | 'vouchers' | 'productDiscounts' | 'invoiceDiscounts'
@@ -42,6 +43,8 @@ export default function AdminMarketingPage() {
   const [query, setQuery] = useState('')
   const [phase, setPhase] = useState<PhaseFilter>('all')
   const [tab, setTab] = useState<TabId>('programs')
+  // Các tab ưu đãi chỉ hiện ưu đãi của chương trình này; '' = mọi chương trình.
+  const [programId, setProgramId] = useState('')
   const [selection, setSelection] = useState<Record<TabId, Selection>>({ programs: null, vouchers: null, productDiscounts: null, invoiceDiscounts: null })
 
   const apply = (data: Awaited<ReturnType<typeof fetchMarketingData>>) => {
@@ -71,6 +74,17 @@ export default function AdminMarketingPage() {
     return () => { active = false }
   }, [token])
 
+  const filterByProgram = (id: string) => {
+    setProgramId(id)
+    setSelection((current) => ({ ...current, vouchers: null, productDiscounts: null, invoiceDiscounts: null }))
+    // Bỏ từ khoá và giai đoạn để không giấu mất ưu đãi của chương trình vừa chọn.
+    if (id) { setQuery(''); setPhase('all') }
+  }
+  const openTab = (id: TabId) => {
+    if (id === 'programs' && programId) filterByProgram('')
+    setTab(id)
+  }
+
   const select = (which: TabId) => (id: Selection) => setSelection((current) => ({ ...current, [which]: id }))
   const changed = (which: TabId) => async (id: Selection) => {
     try {
@@ -87,20 +101,21 @@ export default function AdminMarketingPage() {
     const programHit = new Set(programs.filter((p) => inPhase.has(p.id) && matches(query, p.code, p.name)).map((p) => p.id))
     const counts: Partial<Record<PhaseFilter, number>> = { all: programs.length, running: 0, upcoming: 0, ended: 0 }
     for (const p of programs) counts[phaseOf(p)] = (counts[phaseOf(p)] ?? 0) + 1
-    const children: Record<string, ProgramChildren> = {}
-    for (const p of programs) children[p.id] = { vouchers: 0, productDiscounts: 0, invoiceDiscounts: 0 }
-    for (const v of vouchers) { const c = children[v.promotionProgramId]; if (c) c.vouchers += 1 }
-    for (const d of productDiscounts) { const c = children[d.promotionProgramId]; if (c) c.productDiscounts += 1 }
-    for (const d of invoiceDiscounts) { const c = children[d.promotionProgramId]; if (c) c.invoiceDiscounts += 1 }
+    const contents: Record<string, ProgramContent> = {}
+    for (const p of programs) contents[p.id] = { vouchers: [], productDiscounts: [], invoiceDiscounts: [] }
+    for (const v of vouchers) contents[v.promotionProgramId]?.vouchers.push(v)
+    for (const d of productDiscounts) contents[d.promotionProgramId]?.productDiscounts.push(d)
+    for (const d of invoiceDiscounts) contents[d.promotionProgramId]?.invoiceDiscounts.push(d)
+    const inProgram = (item: { promotionProgramId: string }) => !programId || item.promotionProgramId === programId
     return {
       counts,
-      children,
+      contents,
       programs: programs.filter((p) => programHit.has(p.id)),
-      vouchers: vouchers.filter((v) => inPhase.has(v.promotionProgramId) && (programHit.has(v.promotionProgramId) || matches(query, v.code))),
-      productDiscounts: productDiscounts.filter((d) => programHit.has(d.promotionProgramId)),
-      invoiceDiscounts: invoiceDiscounts.filter((d) => programHit.has(d.promotionProgramId)),
+      vouchers: vouchers.filter((v) => inProgram(v) && inPhase.has(v.promotionProgramId) && (programHit.has(v.promotionProgramId) || matches(query, v.code))),
+      productDiscounts: productDiscounts.filter((d) => inProgram(d) && programHit.has(d.promotionProgramId)),
+      invoiceDiscounts: invoiceDiscounts.filter((d) => inProgram(d) && programHit.has(d.promotionProgramId)),
     }
-  }, [programs, vouchers, productDiscounts, invoiceDiscounts, query, phase])
+  }, [programs, vouchers, productDiscounts, invoiceDiscounts, query, phase, programId])
 
   const tabCount: Record<TabId, number> = {
     programs: view.programs.length,
@@ -114,14 +129,14 @@ export default function AdminMarketingPage() {
       <div className="mb-space-md flex flex-wrap items-start justify-between gap-space-md">
         <div>
           <h1 className="!mb-0">Marketing</h1>
-          <p className="font-body-md text-body-md text-on-surface-variant">Quản lý chương trình, voucher và ưu đãi. Chọn một dòng bên trái để xem và sửa bên phải.</p>
+          <p className="font-body-md text-body-md text-on-surface-variant">Quản lý chương trình, voucher và ưu đãi. Mở một chương trình để xem ưu đãi và sản phẩm bên trong.</p>
         </div>
         <SearchBox page="marketing" placeholder="Tìm mã / tên chương trình, mã voucher..." value={query} onChange={setQuery} />
       </div>
 
       <div role="tablist" aria-label="Loại khuyến mãi" className="mb-space-md flex gap-space-xs overflow-x-auto border-b border-line">
         {TABS.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}
+          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => openTab(item.id)}
             className={cx(
               '-mb-px flex cursor-pointer items-center gap-space-xs whitespace-nowrap border-b-2 px-space-md py-space-sm font-title-md text-title-md transition-colors',
               tab === item.id ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface',
@@ -135,25 +150,41 @@ export default function AdminMarketingPage() {
 
       <StatusFilter options={[['all', 'Tất cả'], ['running', 'Đang chạy'], ['upcoming', 'Sắp diễn ra'], ['ended', 'Đã kết thúc']] as const} value={phase} onChange={setPhase} counts={view.counts} />
 
+      {tab !== 'programs' && programs.length > 0 && (
+        <div className="mb-space-md flex flex-wrap items-center gap-space-sm">
+          <select aria-label="Lọc theo chương trình" value={programId} onChange={(e) => filterByProgram(e.target.value)}
+            className="max-w-full cursor-pointer rounded-lg border border-line bg-surface-container-lowest px-space-sm py-2 font-body-md text-body-md text-on-surface">
+            <option value="">Mọi chương trình</option>
+            {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
+          </select>
+          {programId && (
+            <button type="button" className={buttonClass('ghost', 'sm')}
+              onClick={() => { setSelection((current) => ({ ...current, programs: programId })); openTab('programs') }}>
+              <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>Về chương trình
+            </button>
+          )}
+        </div>
+      )}
+
       {loading && <p>Đang tải dữ liệu...</p>}
       {error && <p role="alert" className="mb-space-md font-body-md text-body-md text-error">{error}</p>}
       {!loading && !error && token && (
         <div role="tabpanel">
           {tab === 'programs' && (
-            <ProgramManager token={token} programs={view.programs} counts={view.children}
+            <ProgramManager token={token} programs={view.programs} contents={view.contents}
               selectedId={selection.programs} onSelect={select('programs')} onChanged={changed('programs')}
-              onJump={(target) => setTab(target)} />
+              onJump={(kind, id) => { filterByProgram(id); setTab(kind) }} />
           )}
           {tab === 'vouchers' && (
-            <VoucherManager token={token} programs={programs} vouchers={view.vouchers}
+            <VoucherManager defaultProgramId={programId || undefined} token={token} programs={programs} vouchers={view.vouchers}
               selectedId={selection.vouchers} onSelect={select('vouchers')} onChanged={changed('vouchers')} />
           )}
           {tab === 'productDiscounts' && (
-            <ProductDiscountManager token={token} programs={programs} discounts={view.productDiscounts}
+            <ProductDiscountManager defaultProgramId={programId || undefined} token={token} programs={programs} discounts={view.productDiscounts}
               selectedId={selection.productDiscounts} onSelect={select('productDiscounts')} onChanged={changed('productDiscounts')} />
           )}
           {tab === 'invoiceDiscounts' && (
-            <InvoiceDiscountManager token={token} programs={programs} discounts={view.invoiceDiscounts}
+            <InvoiceDiscountManager defaultProgramId={programId || undefined} token={token} programs={programs} discounts={view.invoiceDiscounts}
               selectedId={selection.invoiceDiscounts} onSelect={select('invoiceDiscounts')} onChanged={changed('invoiceDiscounts')} />
           )}
         </div>

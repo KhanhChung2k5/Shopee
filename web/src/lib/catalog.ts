@@ -168,6 +168,14 @@ export function fetchProducts(params: URLSearchParams) {
   return cachedPublicFetch<PageResult<CatalogProductSummary>>(`/api/products${query ? `?${query}` : ''}`)
 }
 
+/** Every published product, page by page (the API returns at most 100 per request). */
+export async function fetchAllProducts(): Promise<CatalogProductSummary[]> {
+  const load = (page: number) => fetchProducts(new URLSearchParams({ page: String(page), size: '100' }))
+  const first = await load(0)
+  const rest = await Promise.all(Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => load(i + 1)))
+  return [first, ...rest].flatMap((page) => page.content)
+}
+
 export const fetchProduct = (id: string) => cachedPublicFetch<CatalogProduct>(`/api/products/${id}`)
 
 /** Best sellers, as GET /api/products/top-sellers returns them. */
