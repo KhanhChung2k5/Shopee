@@ -24,8 +24,9 @@ class GoodsReceiptControllerTest {
     private final GoodsReceiptRepository receipts = mock(GoodsReceiptRepository.class);
     private final EmployeeRepository employees = mock(EmployeeRepository.class);
     private final InventoryStockService inventory = mock(InventoryStockService.class);
-    private final GoodsReceiptController controller = new GoodsReceiptController(receipts, employees,
+    private final GoodsReceiptService service = new GoodsReceiptService(receipts, employees,
             mock(WarehouseRepository.class), mock(ProductVariantRepository.class), inventory);
+    private final GoodsReceiptController controller = new GoodsReceiptController(service);
 
     private final UUID clerkUserId = UUID.randomUUID();
     private final UUID managerUserId = UUID.randomUUID();

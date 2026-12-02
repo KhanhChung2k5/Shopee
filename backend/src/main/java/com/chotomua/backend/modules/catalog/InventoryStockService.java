@@ -14,10 +14,64 @@ public class InventoryStockService {
 
     private final InventoryStockRepository stocks;
     private final InventoryMovementRepository movements;
+    private final ProductVariantRepository variants;
+    private final WarehouseRepository warehouses;
 
-    public InventoryStockService(InventoryStockRepository stocks, InventoryMovementRepository movements) {
+    public InventoryStockService(InventoryStockRepository stocks, InventoryMovementRepository movements,
+                                 ProductVariantRepository variants, WarehouseRepository warehouses) {
         this.stocks = stocks;
         this.movements = movements;
+        this.variants = variants;
+        this.warehouses = warehouses;
+    }
+
+    @Transactional(readOnly = true)
+    public List<InventoryStock> listStocks(UUID warehouseId, UUID variantId) {
+        if (warehouseId != null && variantId != null) {
+            return stocks.findStockByVariantAndWarehouse(variantId, warehouseId).stream().toList();
+        }
+        if (warehouseId != null) return stocks.findByWarehouse_Id(warehouseId);
+        if (variantId != null) return stocks.findByVariant_Id(variantId);
+        return stocks.findAllByOrderByIdAsc();
+    }
+
+    @Transactional
+    public InventoryStock setStock(UUID variantId, UUID warehouseId, Integer quantity) {
+        ProductVariant variant = variants.findById(variantId)
+                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + variantId));
+        Warehouse warehouse = warehouses.findById(warehouseId)
+                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + warehouseId));
+        InventoryStock stock = stocks.findByVariant_IdAndWarehouse_Id(variantId, warehouseId)
+                .orElseGet(() -> new InventoryStock(variant, warehouse));
+        if (quantity < stock.getReservedQuantity()) {
+            throw new IllegalArgumentException("Số lượng không được nhỏ hơn số đang giữ cho đơn.");
+        }
+
+        int change = Math.subtractExact(quantity, stock.getQuantity());
+        if (change < 0) requireNotHeld(variantId, -change);
+        stock.setQuantity(quantity);
+        InventoryStock savedStock = stocks.save(stock);
+        if (change != 0) {
+            movements.save(new InventoryMovement(savedStock, "adjust", change));
+        }
+        return savedStock;
+    }
+
+    @Transactional
+    public InventoryStock exportFromWarehouse(UUID variantId, UUID warehouseId, Integer quantity) {
+        variants.findById(variantId)
+                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + variantId));
+        Warehouse warehouse = warehouses.findById(warehouseId)
+                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + warehouseId));
+        return exportStock(warehouse.getId(), new ExportLine(variantId, quantity));
+    }
+
+    @Transactional(readOnly = true)
+    public List<InventoryMovement> movements(UUID stockId) {
+        if (!stocks.existsById(stockId)) {
+            throw new CatalogNotFoundException("Inventory stock not found: " + stockId);
+        }
+        return movements.findByStock_IdOrderByOccurredAtDesc(stockId);
     }
 
     /** Adds goods-receipt lines and their audit rows in the receipt approval transaction. */

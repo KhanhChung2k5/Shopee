@@ -20,13 +20,17 @@ class InventoryStockServiceTest {
 
     private InventoryStockRepository stocks;
     private InventoryMovementRepository movements;
+    private ProductVariantRepository variants;
+    private WarehouseRepository warehouses;
     private InventoryStockService service;
 
     @BeforeEach
     void setUp() {
         stocks = mock(InventoryStockRepository.class);
         movements = mock(InventoryMovementRepository.class);
-        service = new InventoryStockService(stocks, movements);
+        variants = mock(ProductVariantRepository.class);
+        warehouses = mock(WarehouseRepository.class);
+        service = new InventoryStockService(stocks, movements, variants, warehouses);
     }
 
     @Test
@@ -69,6 +73,27 @@ class InventoryStockServiceTest {
 
         assertThat(stock.getQuantity()).isEqualTo(15);
         assertThat(stock.getReservedQuantity()).isEqualTo(4);
+    }
+
+    @Test
+    void setStock_updatesOnHandAndRecordsAdjustmentMovement() {
+        UUID warehouseId = UUID.randomUUID();
+        UUID variantId = UUID.randomUUID();
+        ProductVariant variant = persistedVariant(variantId);
+        Warehouse warehouse = persistedWarehouse(warehouseId);
+        when(variants.findById(variantId)).thenReturn(Optional.of(variant));
+        when(warehouses.findById(warehouseId)).thenReturn(Optional.of(warehouse));
+        when(stocks.findByVariant_IdAndWarehouse_Id(variantId, warehouseId)).thenReturn(Optional.empty());
+        when(stocks.save(any(InventoryStock.class))).thenAnswer(call -> call.getArgument(0));
+        when(movements.save(any(InventoryMovement.class))).thenAnswer(call -> call.getArgument(0));
+
+        InventoryStock updated = service.setStock(variantId, warehouseId, 5);
+
+        assertThat(updated.getQuantity()).isEqualTo(5);
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(movements).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getType()).isEqualTo("adjust");
+        assertThat(movementCaptor.getValue().getQuantity()).isEqualTo(5);
     }
 
     @Test

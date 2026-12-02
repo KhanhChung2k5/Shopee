@@ -29,7 +29,7 @@ class ProductVariantControllerTest {
     void setUp() {
         products = mock(ProductRepository.class);
         variants = mock(ProductVariantRepository.class);
-        controller = new ProductVariantController(variants, products);
+        controller = new ProductVariantController(new ProductVariantService(variants, products));
     }
 
     @Test

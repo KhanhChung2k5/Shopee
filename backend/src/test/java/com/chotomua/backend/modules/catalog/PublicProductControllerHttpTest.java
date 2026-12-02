@@ -32,7 +32,9 @@ class PublicProductControllerHttpTest {
         variants = mock(ProductVariantRepository.class);
         categories = mock(CategoryRepository.class);
         InventoryStockRepository stocks = mock(InventoryStockRepository.class);
-        PublicProductController controller = new PublicProductController(products, variants, stocks, categories, mock(jakarta.persistence.EntityManager.class));
+        PublicProductService service = new PublicProductService(products, variants, stocks, categories,
+                mock(jakarta.persistence.EntityManager.class));
+        PublicProductController controller = new PublicProductController(service);
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 

@@ -24,70 +24,42 @@ import java.util.UUID;
 @RequestMapping("/api/catalog/categories")
 public class CategoryController {
 
-    private final CategoryRepository categories;
+    private final CategoryService categoryService;
 
-    public CategoryController(CategoryRepository categories) {
-        this.categories = categories;
+    public CategoryController(CategoryService categoryService) {
+        this.categoryService = categoryService;
     }
 
     @GetMapping
     @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "'all'")
     public List<CategoryResponse> list() {
-        return categories.findAll().stream().map(CategoryResponse::from).toList();
+        return categoryService.list().stream().map(CategoryResponse::from).toList();
     }
 
     @GetMapping("/{id}")
     @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "#id")
     public CategoryResponse get(@PathVariable UUID id) {
-        return CategoryResponse.from(find(id));
+        return CategoryResponse.from(categoryService.get(id));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.CATEGORIES, CacheConfig.PUBLIC_PRODUCTS}, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse create(@Valid @RequestBody CategoryRequest request) {
-        String slug = request.slug().trim();
-        if (categories.existsBySlug(slug)) {
-            throw new org.springframework.dao.DuplicateKeyException("Đường dẫn (slug) danh mục đã tồn tại.");
-        }
-        Category category = new Category(request.name().trim(), slug);
-        category.setParent(parent(request.parentId()));
-        return CategoryResponse.from(categories.save(category));
+        return CategoryResponse.from(categoryService.create(request));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.CATEGORIES, CacheConfig.PUBLIC_PRODUCTS}, allEntries = true)
     @PutMapping("/{id}")
     public CategoryResponse update(@PathVariable UUID id, @Valid @RequestBody CategoryRequest request) {
-        Category category = find(id);
-        String slug = request.slug().trim();
-        if (categories.existsBySlugAndIdNot(slug, id)) {
-            throw new org.springframework.dao.DuplicateKeyException("Đường dẫn (slug) danh mục đã tồn tại.");
-        }
-        if (id.equals(request.parentId())) {
-            throw new IllegalArgumentException("Danh mục không thể là danh mục cha của chính nó.");
-        }
-        category.setName(request.name().trim());
-        category.setSlug(slug);
-        category.setParent(parent(request.parentId()));
-        return CategoryResponse.from(categories.save(category));
+        return CategoryResponse.from(categoryService.update(id, request));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.CATEGORIES, CacheConfig.PUBLIC_PRODUCTS}, allEntries = true)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
-        categories.delete(find(id));
-    }
-
-    private Category find(UUID id) {
-        return categories.findById(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy danh mục: " + id));
-    }
-
-    private Category parent(UUID id) {
-        if (id == null) return null;
-        return categories.findById(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy danh mục cha: " + id));
+        categoryService.delete(id);
     }
 
     public record CategoryRequest(

@@ -37,37 +37,29 @@ public class ProductVariantController {
     static final String SKU_PATTERN = "[A-Za-z0-9]+(-[A-Za-z0-9]+){2,}";
     static final String SKU_MESSAGE = "SKU gồm các khối chữ in hoa/số nối bằng dấu gạch ngang: NỀN TẢNG-LOẠI-TÊN, ví dụ PS5-GAME-SPIDERMAN2";
 
-    private final ProductVariantRepository variants;
-    private final ProductRepository products;
+    private final ProductVariantService productVariantService;
 
-    public ProductVariantController(ProductVariantRepository variants, ProductRepository products) {
-        this.variants = variants;
-        this.products = products;
+    public ProductVariantController(ProductVariantService productVariantService) {
+        this.productVariantService = productVariantService;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
     public List<ProductVariantResponse> list() {
-        return variants.findAllByOrderBySkuAsc().stream().map(ProductVariantResponse::from).toList();
+        return productVariantService.list().stream().map(ProductVariantResponse::from).toList();
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public ProductVariantResponse get(@PathVariable UUID id) {
-        return ProductVariantResponse.from(find(id));
+        return ProductVariantResponse.from(productVariantService.get(id));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductVariantResponse create(@Valid @RequestBody ProductVariantRequest request) {
-        Product product = products.findById(request.productId())
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy sản phẩm: " + request.productId()));
-        String sku = normalizeSku(request.sku());
-        if (variants.existsBySkuIgnoreCase(sku)) throw new IllegalArgumentException("Mã SKU " + sku + " đã được dùng cho sản phẩm khác.");
-        ProductVariant variant = new ProductVariant(product, sku, request.price());
-        apply(variant, request);
-        return ProductVariantResponse.from(variants.save(variant));
+        return ProductVariantResponse.from(productVariantService.create(request));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
@@ -75,39 +67,14 @@ public class ProductVariantController {
     @Transactional
     public ProductVariantResponse update(@PathVariable UUID id,
                                          @Valid @RequestBody ProductVariantRequest request) {
-        ProductVariant variant = find(id);
-        Product product = products.findById(request.productId())
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy sản phẩm: " + request.productId()));
-        variant.setProduct(product);
-        String sku = normalizeSku(request.sku());
-        if (variants.existsBySkuIgnoreCaseAndIdNot(sku, id)) throw new IllegalArgumentException("Mã SKU " + sku + " đã được dùng cho sản phẩm khác.");
-        variant.setSku(sku);
-        variant.setPrice(request.price());
-        apply(variant, request);
-        return ProductVariantResponse.from(variants.save(variant));
+        return ProductVariantResponse.from(productVariantService.update(id, request));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
-        variants.delete(find(id));
-    }
-
-    private ProductVariant find(UUID id) {
-        return variants.findById(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + id));
-    }
-
-    private static String normalizeSku(String sku) {
-        return sku.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private void apply(ProductVariant variant, ProductVariantRequest request) {
-        variant.setAttributes(request.attributes());
-        variant.setComparePrice(request.comparePrice());
-        variant.setImageUrl(request.imageUrl());
-        variant.setStatus(request.status() == null ? "active" : request.status());
+        productVariantService.delete(id);
     }
 
     public record ProductVariantRequest(
