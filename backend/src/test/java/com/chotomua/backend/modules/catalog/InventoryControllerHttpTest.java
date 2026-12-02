@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,20 +16,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class InventoryControllerHttpTest {
 
-    private ProductVariantRepository variants;
-    private WarehouseRepository warehouses;
     private InventoryStockService inventoryStockService;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        InventoryStockRepository stocks = mock(InventoryStockRepository.class);
-        InventoryMovementRepository movements = mock(InventoryMovementRepository.class);
-        variants = mock(ProductVariantRepository.class);
-        warehouses = mock(WarehouseRepository.class);
         inventoryStockService = mock(InventoryStockService.class);
-        InventoryController controller = new InventoryController(stocks, movements, variants, warehouses,
-                inventoryStockService);
+        InventoryController controller = new InventoryController(inventoryStockService);
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -45,10 +37,7 @@ class InventoryControllerHttpTest {
         InventoryStock updated = new InventoryStock(variant, warehouse);
         updated.setQuantity(7);
         updated.setReservedQuantity(2);
-        when(variants.findById(variantId)).thenReturn(Optional.of(variant));
-        when(warehouses.findById(warehouseId)).thenReturn(Optional.of(warehouse));
-        when(inventoryStockService.exportStock(warehouseId,
-                new InventoryStockService.ExportLine(variantId, 3))).thenReturn(updated);
+        when(inventoryStockService.exportFromWarehouse(variantId, warehouseId, 3)).thenReturn(updated);
 
         mvc.perform(post("/api/catalog/inventory/exports")
                         .contentType(MediaType.APPLICATION_JSON)

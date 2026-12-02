@@ -32,43 +32,33 @@ import java.util.UUID;
 @RequestMapping("/api/catalog/products")
 public class ProductController {
 
-    private final ProductRepository products;
-    private final CategoryRepository categories;
-    private final ProductImageStorage imageStorage;
+    private final ProductService productService;
 
-    public ProductController(ProductRepository products, CategoryRepository categories,
-                             ProductImageStorage imageStorage) {
-        this.products = products;
-        this.categories = categories;
-        this.imageStorage = imageStorage;
+    public ProductController(ProductService productService) {
+        this.productService = productService;
     }
 
     @GetMapping
     public List<ProductResponse> list() {
-        return products.findAll().stream().map(ProductResponse::from).toList();
+        return productService.list().stream().map(ProductResponse::from).toList();
     }
 
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable UUID id) {
-        return ProductResponse.from(find(id));
+        return ProductResponse.from(productService.get(id));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse create(@Valid @RequestBody ProductRequest request) {
-        Product product = new Product(request.name().trim());
-        apply(product, request);
-        return ProductResponse.from(products.save(product));
+        return ProductResponse.from(productService.create(request));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable UUID id, @Valid @RequestBody ProductRequest request) {
-        Product product = find(id);
-        product.setName(request.name().trim());
-        apply(product, request);
-        return ProductResponse.from(products.save(product));
+        return ProductResponse.from(productService.update(id, request));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
@@ -76,14 +66,7 @@ public class ProductController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @org.springframework.transaction.annotation.Transactional
     public void delete(@PathVariable UUID id) {
-        try {
-            products.delete(find(id));
-            products.flush();
-        } catch (DataIntegrityViolationException stillReferenced) {
-            // order lines, goods receipts, promotions and carts keep pointing at its variants
-            throw new IllegalStateException("Sản phẩm đã có trong đơn hàng, phiếu nhập, khuyến mãi hoặc giỏ hàng nên không xoá được. "
-                    + "Hãy chuyển trạng thái sang Bản nháp để ẩn khỏi cửa hàng.");
-        }
+        productService.delete(id);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
@@ -91,44 +74,7 @@ public class ProductController {
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse uploadImages(@PathVariable UUID id, @RequestPart("files") List<MultipartFile> files)
             throws IOException {
-        Product product = find(id);
-        if (files.isEmpty()) {
-            throw new IllegalArgumentException("Cần chọn ít nhất một ảnh.");
-        }
-        ArrayNode imageUrls = product.getImageUrls() instanceof ArrayNode existing
-                ? existing.deepCopy() : JsonNodeFactory.instance.arrayNode();
-        for (MultipartFile file : files) {
-            imageUrls.add(imageStorage.store(file));
-        }
-        product.setImageUrls(imageUrls);
-        return ProductResponse.from(products.save(product));
-    }
-
-    private Product find(UUID id) {
-        return products.findById(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy sản phẩm: " + id));
-    }
-
-    private void apply(Product product, ProductRequest request) {
-        product.setCategory(request.categoryId() == null ? null : categories.findById(request.categoryId())
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy danh mục: " + request.categoryId())));
-        product.setBrandName(request.brandName());
-        product.setDescription(request.description());
-        product.setStatus(request.status() == null ? "draft" : request.status());
-        product.setProductType(request.productType() == null ? "accessory" : request.productType());
-        product.setPlatforms(request.platforms());
-        product.setPublisher(request.publisher());
-        product.setGenre(request.genre());
-        product.setAgeRating(request.ageRating());
-        product.setReleaseDate(request.releaseDate());
-        product.setConnectionType(request.connectionType());
-        product.setWarrantyMonths(request.warrantyMonths());
-        product.setOriginCountry(request.originCountry());
-        if (request.imageUrls() != null) {
-            ArrayNode urls = JsonNodeFactory.instance.arrayNode();
-            request.imageUrls().forEach(urls::add);
-            product.setImageUrls(urls);
-        }
+        return ProductResponse.from(productService.uploadImages(id, files));
     }
 
     public record ProductRequest(

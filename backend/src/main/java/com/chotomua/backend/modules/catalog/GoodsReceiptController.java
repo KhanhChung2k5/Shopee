@@ -1,10 +1,8 @@
 package com.chotomua.backend.modules.catalog;
 
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import com.chotomua.backend.common.config.CacheConfig;
 import com.chotomua.backend.modules.identity.Employee;
-import com.chotomua.backend.modules.identity.EmployeeRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotEmpty;
@@ -13,7 +11,6 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,9 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,109 +28,38 @@ import java.util.UUID;
 @RequestMapping("/api/catalog/goods-receipts")
 public class GoodsReceiptController {
 
-    private final GoodsReceiptRepository receipts;
-    private final EmployeeRepository employees;
-    private final WarehouseRepository warehouses;
-    private final ProductVariantRepository variants;
-    private final InventoryStockService inventoryStockService;
+    private final GoodsReceiptService goodsReceiptService;
 
-    public GoodsReceiptController(GoodsReceiptRepository receipts, EmployeeRepository employees,
-                                  WarehouseRepository warehouses, ProductVariantRepository variants,
-                                  InventoryStockService inventoryStockService) {
-        this.receipts = receipts;
-        this.employees = employees;
-        this.warehouses = warehouses;
-        this.variants = variants;
-        this.inventoryStockService = inventoryStockService;
+    public GoodsReceiptController(GoodsReceiptService goodsReceiptService) {
+        this.goodsReceiptService = goodsReceiptService;
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
     public List<GoodsReceiptResponse> list() {
-        return receipts.findAllByOrderByReceivedAtDesc().stream().map(GoodsReceiptResponse::from).toList();
+        return goodsReceiptService.list();
     }
 
     @GetMapping("/{id}")
-    @Transactional(readOnly = true)
     public GoodsReceiptResponse get(@PathVariable UUID id) {
-        return GoodsReceiptResponse.from(find(id));
+        return goodsReceiptService.get(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public GoodsReceiptResponse create(@Valid @RequestBody CreateGoodsReceiptRequest request,
                                        Authentication authentication) {
-        UUID userId = UUID.fromString(authentication.getName());
-        Employee employee = employees.findByUserId(userId)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy hồ sơ nhân viên của tài khoản hiện tại."));
-        Warehouse warehouse = warehouses.findById(request.warehouseId())
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + request.warehouseId()));
-
-        String code = "GR-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
-                + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        GoodsReceipt receipt = new GoodsReceipt(code, employee, warehouse, trimToNull(request.supplierName()));
-        for (GoodsReceiptItemRequest itemRequest : request.items()) {
-            ProductVariant variant = variants.findById(itemRequest.variantId())
-                    .orElseThrow(() -> new CatalogNotFoundException(
-                            "Không tìm thấy biến thể sản phẩm: " + itemRequest.variantId()));
-            if (!"active".equals(variant.getStatus())) {
-                throw new IllegalArgumentException("Không thể nhập kho cho biến thể đang ngừng bán: " + variant.getSku());
-            }
-            receipt.addItem(new GoodsReceiptItem(variant, itemRequest.quantity(), itemRequest.unitCost()));
-        }
-        return GoodsReceiptResponse.from(receipts.save(receipt));
+        return goodsReceiptService.create(request, authentication);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS, CacheConfig.MANAGEMENT_REPORTS}, allEntries = true)
     @PostMapping("/{id}/approve")
-    @Transactional
     public GoodsReceiptResponse approve(@PathVariable UUID id, Authentication authentication) {
-        GoodsReceipt receipt = receipts.findByIdForUpdate(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy phiếu nhập: " + id));
-        Employee approver = requireDecider(receipt, authentication);
-        List<InventoryStockService.ImportLine> importLines = receipt.getItems().stream()
-                .map(item -> new InventoryStockService.ImportLine(item.getVariant(), item.getQuantity()))
-                .toList();
-        inventoryStockService.importForReceipt(receipt.getId(), receipt.getWarehouse(), importLines);
-        receipt.decide("approved", approver);
-        return GoodsReceiptResponse.from(receipts.save(receipt));
+        return goodsReceiptService.approve(id, authentication);
     }
 
     @PostMapping("/{id}/reject")
-    @Transactional
     public GoodsReceiptResponse reject(@PathVariable UUID id, Authentication authentication) {
-        GoodsReceipt receipt = receipts.findByIdForUpdate(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy phiếu nhập: " + id));
-        receipt.decide("rejected", requireDecider(receipt, authentication));
-        return GoodsReceiptResponse.from(receipts.save(receipt));
-    }
-
-    /** Segregation of duties: a pending receipt is approved or rejected by someone other than the employee who drew it up. */
-    private Employee requireDecider(GoodsReceipt receipt, Authentication authentication) {
-        requirePending(receipt);
-        Employee decider = employees.findByUserId(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy hồ sơ nhân viên của tài khoản hiện tại."));
-        if (decider.getId().equals(receipt.getEmployee().getId())) {
-            throw new IllegalArgumentException("Người lập phiếu không được tự duyệt hoặc từ chối phiếu nhập của mình.");
-        }
-        return decider;
-    }
-
-    private GoodsReceipt find(UUID id) {
-        return receipts.findById(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy phiếu nhập: " + id));
-    }
-
-    private void requirePending(GoodsReceipt receipt) {
-        if (!"pending".equals(receipt.getStatus())) {
-            throw new IllegalArgumentException("Chỉ phiếu nhập đang chờ duyệt mới được duyệt hoặc từ chối.");
-        }
-    }
-
-    private String trimToNull(String value) {
-        if (value == null || value.isBlank()) return null;
-        return value.trim();
+        return goodsReceiptService.reject(id, authentication);
     }
 
     public record CreateGoodsReceiptRequest(

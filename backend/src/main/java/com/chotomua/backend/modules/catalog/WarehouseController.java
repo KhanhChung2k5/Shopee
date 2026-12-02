@@ -24,57 +24,41 @@ import java.util.UUID;
 @RequestMapping("/api/catalog/warehouses")
 public class WarehouseController {
 
-    private final WarehouseRepository warehouses;
+    private final WarehouseService warehouseService;
 
-    public WarehouseController(WarehouseRepository warehouses) {
-        this.warehouses = warehouses;
+    public WarehouseController(WarehouseService warehouseService) {
+        this.warehouseService = warehouseService;
     }
 
     @GetMapping
     @Cacheable(cacheNames = CacheConfig.WAREHOUSES, key = "'all'")
     public List<WarehouseResponse> list() {
-        return warehouses.findAll().stream().map(WarehouseResponse::from).toList();
+        return warehouseService.list().stream().map(WarehouseResponse::from).toList();
     }
 
     @GetMapping("/{id}")
     public WarehouseResponse get(@PathVariable UUID id) {
-        return WarehouseResponse.from(find(id));
+        return WarehouseResponse.from(warehouseService.get(id));
     }
 
     @CacheEvict(cacheNames = CacheConfig.WAREHOUSES, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public WarehouseResponse create(@Valid @RequestBody WarehouseRequest request) {
-        Warehouse warehouse = new Warehouse(request.name().trim());
-        warehouse.setAddress(trimToNull(request.address()));
-        return WarehouseResponse.from(warehouses.save(warehouse));
+        return WarehouseResponse.from(warehouseService.create(request));
     }
 
     @CacheEvict(cacheNames = CacheConfig.WAREHOUSES, allEntries = true)
     @PutMapping("/{id}")
     public WarehouseResponse update(@PathVariable UUID id, @Valid @RequestBody WarehouseRequest request) {
-        Warehouse warehouse = find(id);
-        warehouse.setName(request.name().trim());
-        warehouse.setAddress(trimToNull(request.address()));
-        return WarehouseResponse.from(warehouses.save(warehouse));
+        return WarehouseResponse.from(warehouseService.update(id, request));
     }
 
     @CacheEvict(cacheNames = CacheConfig.WAREHOUSES, allEntries = true)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
-        warehouses.delete(find(id));
-    }
-
-    private Warehouse find(UUID id) {
-        return warehouses.findById(id)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + id));
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) return null;
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        warehouseService.delete(id);
     }
 
     public record WarehouseRequest(

@@ -1,13 +1,11 @@
 package com.chotomua.backend.modules.catalog;
 
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import com.chotomua.backend.common.config.CacheConfig;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,7 +13,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.OffsetDateTime;
@@ -26,85 +23,35 @@ import java.util.UUID;
 @RequestMapping("/api/catalog/inventory")
 public class InventoryController {
 
-    private final InventoryStockRepository stocks;
-    private final InventoryMovementRepository movements;
-    private final ProductVariantRepository variants;
-    private final WarehouseRepository warehouses;
     private final InventoryStockService inventoryStockService;
 
-    public InventoryController(InventoryStockRepository stocks, InventoryMovementRepository movements,
-                               ProductVariantRepository variants, WarehouseRepository warehouses,
-                               InventoryStockService inventoryStockService) {
-        this.stocks = stocks;
-        this.movements = movements;
-        this.variants = variants;
-        this.warehouses = warehouses;
+    public InventoryController(InventoryStockService inventoryStockService) {
         this.inventoryStockService = inventoryStockService;
     }
 
     @GetMapping("/stocks")
-    @Transactional(readOnly = true)
     public List<StockResponse> listStocks(@RequestParam(required = false) UUID warehouseId,
                                           @RequestParam(required = false) UUID variantId) {
-        List<InventoryStock> result;
-        if (warehouseId != null && variantId != null) {
-            result = stocks.findStockByVariantAndWarehouse(variantId, warehouseId).stream().toList();
-        } else if (warehouseId != null) {
-            result = stocks.findByWarehouse_Id(warehouseId);
-        } else if (variantId != null) {
-            result = stocks.findByVariant_Id(variantId);
-        } else {
-            result = stocks.findAllByOrderByIdAsc();
-        }
-        return result.stream().map(StockResponse::from).toList();
+        return inventoryStockService.listStocks(warehouseId, variantId).stream().map(StockResponse::from).toList();
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS, CacheConfig.MANAGEMENT_REPORTS}, allEntries = true)
     @PutMapping("/stocks/{variantId}/{warehouseId}")
-    @Transactional
     public StockResponse setStock(@PathVariable UUID variantId, @PathVariable UUID warehouseId,
                                   @Valid @RequestBody SetStockRequest request) {
-        ProductVariant variant = variants.findById(variantId)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + variantId));
-        Warehouse warehouse = warehouses.findById(warehouseId)
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + warehouseId));
-        InventoryStock stock = stocks.findByVariant_IdAndWarehouse_Id(variantId, warehouseId)
-                .orElseGet(() -> new InventoryStock(variant, warehouse));
-        if (request.quantity() < stock.getReservedQuantity()) {
-            throw new IllegalArgumentException("Số lượng không được nhỏ hơn số đang giữ cho đơn.");
-        }
-
-        int change = Math.subtractExact(request.quantity(), stock.getQuantity());
-        if (change < 0) inventoryStockService.requireNotHeld(variantId, -change);
-        stock.setQuantity(request.quantity());
-        InventoryStock savedStock = stocks.save(stock);
-        if (change != 0) {
-            InventoryMovement movement = new InventoryMovement(savedStock, "adjust", change);
-            movements.save(movement);
-        }
-        return StockResponse.from(savedStock);
+        return StockResponse.from(inventoryStockService.setStock(variantId, warehouseId, request.quantity()));
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS, CacheConfig.MANAGEMENT_REPORTS}, allEntries = true)
     @PostMapping("/exports")
-    @Transactional
     public StockResponse exportStock(@Valid @RequestBody ExportStockRequest request) {
-        ProductVariant variant = variants.findById(request.variantId())
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + request.variantId()));
-        Warehouse warehouse = warehouses.findById(request.warehouseId())
-                .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + request.warehouseId()));
-        InventoryStock updated = inventoryStockService.exportStock(warehouse.getId(),
-                new InventoryStockService.ExportLine(variant.getId(), request.quantity()));
-        return StockResponse.from(updated);
+        return StockResponse.from(inventoryStockService.exportFromWarehouse(
+                request.variantId(), request.warehouseId(), request.quantity()));
     }
 
     @GetMapping("/stocks/{stockId}/movements")
-    @Transactional(readOnly = true)
     public List<MovementResponse> movements(@PathVariable UUID stockId) {
-        if (!stocks.existsById(stockId)) {
-            throw new CatalogNotFoundException("Inventory stock not found: " + stockId);
-        }
-        return movements.findByStock_IdOrderByOccurredAtDesc(stockId).stream()
+        return inventoryStockService.movements(stockId).stream()
                 .map(MovementResponse::from).toList();
     }
 
