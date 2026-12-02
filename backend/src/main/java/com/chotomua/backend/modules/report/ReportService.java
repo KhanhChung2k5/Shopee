@@ -168,7 +168,7 @@ public class ReportService {
                 sum.grossProfit(), margin(sum.grossProfit(), sum.netRevenue()), sum.uncostedUnits(),
                 sum.importExpense(), totalExpense, sum.netCashFlow(), series,
                 topProducts(params), byCategory(params), categoryDays(params), orderDays(params),
-                productDays(params));
+                productDays(params), productMonths());
     }
 
     private List<RevenueReport.CategoryRow> byCategory(MapSqlParameterSource params) {
@@ -245,6 +245,29 @@ public class ReportService {
                 rs.getString("product_type"),
                 rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP),
                 rs.getLong("orders"),
+                rs.getLong("units")));
+    }
+
+    /** Same rules as {@link #productDays}, summed per month over all time instead of the report's dates. */
+    private List<RevenueReport.ProductMonth> productMonths() {
+        java.time.ZoneId zone = java.time.ZoneId.of(TZ);
+        MapSqlParameterSource allTime = new MapSqlParameterSource()
+                .addValue("start", LocalDate.of(2000, 1, 1).atStartOfDay(zone).toOffsetDateTime())
+                .addValue("end", LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toOffsetDateTime());
+        return jdbc.query("WITH " + DELIVERED + TYPE_DAYS + """
+                SELECT to_char(l.day, 'YYYY-MM') AS month, l.product_id, l.product_name, l.product_type,
+                       SUM(l.revenue) AS revenue,
+                       SUM(l.units) AS units
+                FROM lines l
+                JOIN type_days t ON t.day = l.day AND t.product_type = l.product_type
+                GROUP BY 1, l.product_id, l.product_name, l.product_type
+                ORDER BY 1, l.product_name
+                """, allTime, (rs, i) -> new RevenueReport.ProductMonth(
+                rs.getString("month"),
+                rs.getObject("product_id", UUID.class),
+                rs.getString("product_name"),
+                rs.getString("product_type"),
+                rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP),
                 rs.getLong("units")));
     }
 

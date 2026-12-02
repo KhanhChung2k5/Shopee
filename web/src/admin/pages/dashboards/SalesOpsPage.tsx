@@ -9,6 +9,7 @@ import {
   type CashFlowPoint,
 } from '../../components/AnalyticsWidgets'
 import { CategoryDrilldownPanel } from '../../components/CategoryDrilldownPanel'
+import { ProductPeriodPanel } from '../../components/ProductPeriodPanel'
 import { useReport, type SalesReport } from './dashboardApi'
 import { DashboardFilters } from './dashboardFilters'
 import { HBars, MonthLines, Note, Panel, Stats, Status } from './dashboardUi'
@@ -271,6 +272,8 @@ export default function SalesOpsPage() {
             orderDays={data.orderDays ?? []}
             productDays={data.productDays ?? []}
           />
+
+          <ProductPeriodPanel months={data.productMonths ?? []} />
 
           {/* 4. Giá trị hàng theo loại sản phẩm + Bảng AOV kế bên */}
           <Panel title="Giá trị hàng & AOV theo loại sản phẩm">

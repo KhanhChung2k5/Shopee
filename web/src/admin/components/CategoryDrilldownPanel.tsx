@@ -4,6 +4,7 @@ import { formatVnd, typeLabel, type ProductType } from '../../lib/catalog'
 import { a, chipClass } from '../adminUi'
 import { axisMoney } from './axisMoney'
 import { ChartTableSplit } from './AnalyticsWidgets'
+import { CATEGORIES } from './categoryColors'
 import { monthsIn, overviewPeriods, vietnamToday, weeksIn, type Period } from './categoryPeriods'
 
 export interface CategoryDayInput {
@@ -18,13 +19,6 @@ export interface ProductDayInput extends CategoryDayInput {
   productId: string
   productName: string
 }
-
-/** Thứ tự và màu cố định cho từng danh mục (luôn kèm nhãn tên dưới cột để không chỉ dựa vào màu). */
-const CATEGORIES: ReadonlyArray<{ type: ProductType; color: string }> = [
-  { type: 'game_disc', color: 'bg-[#2e7cb0]' },
-  { type: 'controller', color: 'bg-[#d0694c]' },
-  { type: 'accessory', color: 'bg-[#3fa37c]' },
-]
 
 const VIEWS = [
   ['overview', 'Theo Quý'],

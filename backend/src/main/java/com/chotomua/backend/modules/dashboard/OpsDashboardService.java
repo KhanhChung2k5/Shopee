@@ -202,6 +202,7 @@ public class OpsDashboardService {
                 categoryDays(params),
                 orderDays(params),
                 productDays(params),
+                productMonths(params),
                 payments(params),
                 refundReasons(params),
                 stages(params));
@@ -685,6 +686,33 @@ public class OpsDashboardService {
                 rs.getString("product_type"),
                 money(rs.getBigDecimal("revenue")),
                 rs.getLong("orders"),
+                rs.getLong("units")));
+    }
+
+    /** Giữ bộ lọc phân khúc và loại sản phẩm nhưng bỏ khoảng ngày của báo cáo. */
+    private List<SalesOpsReport.ProductMonth> productMonths(MapSqlParameterSource filtered) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("start", LocalDate.of(2000, 1, 1).atStartOfDay(ZONE).toOffsetDateTime())
+                .addValue("end", LocalDate.now(ZONE).plusDays(1).atStartOfDay(ZONE).toOffsetDateTime());
+        copyFilters(filtered, params);
+        return jdbc.query("""
+                SELECT to_char((o.created_at AT TIME ZONE '%s'), 'YYYY-MM') AS month,
+                       p.id AS product_id, p.name AS product_name, p.product_type,
+                       COALESCE(SUM(oi.line_total), 0) AS revenue,
+                       COALESCE(SUM(oi.quantity), 0) AS units
+                FROM orders o
+                JOIN order_items oi ON oi.order_id = o.id
+                JOIN product_variants v ON v.id = oi.variant_id
+                JOIN products p ON p.id = v.product_id
+                WHERE %s AND p.product_type IN (:categoryTypes)
+                GROUP BY 1, p.id, p.name, p.product_type
+                ORDER BY 1, p.name
+                """.formatted(TZ, where(params)), withCategoryTypes(params), (rs, n) -> new SalesOpsReport.ProductMonth(
+                rs.getString("month"),
+                rs.getObject("product_id", UUID.class),
+                rs.getString("product_name"),
+                rs.getString("product_type"),
+                money(rs.getBigDecimal("revenue")),
                 rs.getLong("units")));
     }
 

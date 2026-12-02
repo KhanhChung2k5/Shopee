@@ -8,7 +8,7 @@ import { useCart } from '../state/CartContext'
 import { useAuth } from '../state/AuthContext'
 import FavoriteButton from '../components/FavoriteButton'
 import { useRecentlyViewed } from '../lib/savedProducts'
-import { useGoBack } from '../lib/shoppingTrail'
+import { useContinueShopping, useGoBack } from '../lib/shoppingTrail'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -29,6 +29,7 @@ export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const goBack = useGoBack()
+  const continueShopping = useContinueShopping()
   const { addItem, buyNow, showToast, triggerFlyAnimation, error: cartError } = useCart()
   const { token } = useAuth()
   const [product, setProduct] = useState<CatalogProduct | null>(null)
@@ -255,6 +256,7 @@ export default function ProductDetailPage() {
               </div>
               {savedSnapshot && <FavoriteButton product={savedSnapshot} className="!w-[52px] !h-auto !rounded-lg" />}
             </div>
+            <Button variant="outline" size="lg" icon="storefront" className="w-full" onClick={continueShopping}>Xem sản phẩm khác</Button>
             {cartError && <Alert>{cartError}</Alert>}
             {!canBuy && <Alert tone="info">Sản phẩm/biến thể hiện không đủ tồn kho để mua.</Alert>}
           </Card>

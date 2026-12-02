@@ -33,6 +33,7 @@ public record SalesOpsReport(
         List<CategoryDay> categoryDays,
         List<OrderDay> orderDays,
         List<ProductDay> productDays,
+        List<ProductMonth> productMonths,
         List<PaymentSlice> payments,
         List<RefundReason> refundReasons,
         List<Stage> stages
@@ -65,6 +66,10 @@ public record SalesOpsReport(
     /** Từng sản phẩm (gộp các phân loại) trong {@link CategoryDay}, để bảng chi tiết cộng theo mốc đang chọn. */
     public record ProductDay(LocalDate day, UUID productId, String productName, String productType,
                              BigDecimal revenue, long orders, long units) {}
+
+    /** Từng sản phẩm theo tháng (YYYY-MM) từ trước đến nay, không theo khoảng ngày, để so quý, tháng và các năm. */
+    public record ProductMonth(String month, UUID productId, String productName, String productType,
+                               BigDecimal revenue, long units) {}
 
     /** Một ô method × status của payments checkout. */
     public record PaymentSlice(String method, String status, long count, BigDecimal amount) {}

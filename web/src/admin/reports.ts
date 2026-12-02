@@ -54,6 +54,16 @@ export interface RevenueProductDay {
   units: number
 }
 
+export interface RevenueProductMonth {
+  /** YYYY-MM */
+  month: string
+  productId: string
+  productName: string
+  productType: string
+  revenue: number
+  units: number
+}
+
 export interface RevenueReport {
   from: string
   to: string
@@ -74,6 +84,7 @@ export interface RevenueReport {
   categoryDays: RevenueCategoryDay[]
   orderDays: { day: string; orders: number }[]
   productDays: RevenueProductDay[]
+  productMonths: RevenueProductMonth[]
 }
 
 export interface InventoryLine {

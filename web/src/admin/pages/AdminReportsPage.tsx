@@ -10,6 +10,7 @@ import {
   type CashFlowPoint,
 } from '../components/AnalyticsWidgets'
 import { CategoryDrilldownPanel } from '../components/CategoryDrilldownPanel'
+import { ProductPeriodPanel } from '../components/ProductPeriodPanel'
 import { a, chipClass } from '../adminUi'
 import { canSeeInventoryReport, canSeeRevenueReport, type Department } from '../access'
 import { downloadCsv, isoDay, type InventoryReport, type RevenueDay, type RevenueReport } from '../reports'
@@ -388,6 +389,8 @@ function RevenueView({ report }: { report: RevenueReport }) {
         orderDays={report.orderDays ?? []}
         productDays={report.productDays ?? []}
       />
+
+      <ProductPeriodPanel months={report.productMonths ?? []} />
 
       {/* 4. Top 10 sản phẩm */}
       <section className={`${a.card} mb-space-lg`}>
