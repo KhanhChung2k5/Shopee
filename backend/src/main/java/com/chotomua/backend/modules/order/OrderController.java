@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.order;
 
+import com.chotomua.backend.modules.order.dto.DeliveryFailedRequest;
 import com.chotomua.backend.modules.order.dto.OrderCreateRequest;
 import com.chotomua.backend.modules.order.dto.OrderPreviewRequest;
 import com.chotomua.backend.modules.order.dto.OrderPaymentResponse;
@@ -121,10 +122,6 @@ public class OrderController {
             @Valid @RequestBody DeliveryFailedRequest request
     ) {
         return orderService.markDeliveryFailed(currentUserId(authentication), id, request.reason());
-    }
-
-    public record DeliveryFailedRequest(
-            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500) String reason) {
     }
 
     private boolean hasRole(Authentication authentication, String role) {

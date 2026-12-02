@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/employees")
 public class EmployeeController {
 
-    // Repository for Employee
+    // Service for Employee
     private final EmployeeService employeeService;
     // Constructor for EmployeeController
 

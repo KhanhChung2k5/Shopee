@@ -1,7 +1,12 @@
 package com.chotomua.backend.modules.marketing;
 
+import com.chotomua.backend.modules.identity.Employee;
+import com.chotomua.backend.modules.identity.EmployeeRepository;
 import com.chotomua.backend.modules.marketing.dto.OrderReviewsResponse;
+import com.chotomua.backend.modules.marketing.dto.ProductReviewsResponse;
+import com.chotomua.backend.modules.marketing.dto.ReviewManageResponse;
 import com.chotomua.backend.modules.marketing.dto.ReviewRequest;
+import com.chotomua.backend.modules.marketing.dto.ReviewShowcaseResponse;
 import com.chotomua.backend.modules.order.Order;
 import com.chotomua.backend.modules.order.OrderItem;
 import com.chotomua.backend.modules.order.OrderItemRepository;
@@ -37,22 +42,57 @@ public class ReviewService {
     private final OrderRepository orders;
     private final OrderStatusHistoryRepository history;
     private final RefundReturnRepository refunds;
+    private final EmployeeRepository employees;
     private final Clock clock;
 
     @org.springframework.beans.factory.annotation.Autowired
     public ReviewService(ReviewRepository reviews, OrderItemRepository items, OrderRepository orders,
-                         OrderStatusHistoryRepository history, RefundReturnRepository refunds) {
-        this(reviews, items, orders, history, refunds, Clock.systemUTC());
+                         OrderStatusHistoryRepository history, RefundReturnRepository refunds,
+                         EmployeeRepository employees) {
+        this(reviews, items, orders, history, refunds, employees, Clock.systemUTC());
     }
 
     ReviewService(ReviewRepository reviews, OrderItemRepository items, OrderRepository orders,
-                  OrderStatusHistoryRepository history, RefundReturnRepository refunds, Clock clock) {
+                  OrderStatusHistoryRepository history, RefundReturnRepository refunds,
+                  EmployeeRepository employees, Clock clock) {
         this.reviews = reviews;
         this.items = items;
         this.orders = orders;
         this.history = history;
         this.refunds = refunds;
+        this.employees = employees;
         this.clock = clock;
+    }
+
+    /** Public homepage review showcase — highest-rated recent reviews with a comment (at most 20). */
+    @Transactional(readOnly = true)
+    public List<ReviewShowcaseResponse> showcase(int limit) {
+        return reviews.findShowcase(Math.min(limit, 20)).stream().map(ReviewShowcaseResponse::from).toList();
+    }
+
+    /** Every review of a product (all its variants), with the average and the star breakdown. */
+    @Transactional(readOnly = true)
+    public ProductReviewsResponse forProduct(UUID productId) {
+        return ProductReviewsResponse.of(reviews.findForProduct(productId).stream().map(ReviewShowcaseResponse::from).toList());
+    }
+
+    /** Staff moderation list; {@code unrepliedOnly} keeps only reviews still waiting for a reply. */
+    @Transactional(readOnly = true)
+    public List<ReviewManageResponse> forStaff(boolean unrepliedOnly) {
+        return reviews.findForStaff(unrepliedOnly).stream().map(ReviewManageResponse::from).toList();
+    }
+
+    /** Only CS staff answer a review (or change their answer). */
+    @Transactional
+    public Review reply(UUID staffUserId, UUID reviewId, String replyText) {
+        Employee employee = employees.findByUserId(staffUserId)
+                .orElseThrow(() -> new AccessDeniedException("Không tìm thấy nhân viên"));
+        if (!"cs".equals(employee.getDepartment())) {
+            throw new AccessDeniedException("Không có quyền phản hồi đánh giá");
+        }
+        Review review = reviews.findById(reviewId).orElseThrow(() -> new NoSuchElementException("Không tìm thấy đánh giá"));
+        review.reply(employee.getId(), replyText.trim());
+        return reviews.save(review);
     }
 
     /** Every line of the buyer's order with its review, if any, and whether it can be reviewed or changed now. */

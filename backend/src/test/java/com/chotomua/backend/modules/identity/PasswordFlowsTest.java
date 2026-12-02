@@ -1,10 +1,5 @@
 package com.chotomua.backend.modules.identity;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 import com.chotomua.backend.modules.identity.dto.ChangePasswordRequest;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class PasswordFlowsTest {
 
@@ -30,7 +29,7 @@ class PasswordFlowsTest {
     }
 
     private void change(String current, String next) {
-        new UserController(users, encoder).changePassword(
+        new UserController(new UserService(users, encoder)).changePassword(
                 new UsernamePasswordAuthenticationToken(id.toString(), null), new ChangePasswordRequest(current, next));
     }
 

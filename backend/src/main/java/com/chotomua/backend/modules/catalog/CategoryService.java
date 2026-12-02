@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.catalog;
 
+import com.chotomua.backend.modules.catalog.dto.CategoryRequest;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -20,7 +21,7 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public Category get(UUID id) { return find(id); }
 
-    public Category create(CategoryController.CategoryRequest request) {
+    public Category create(CategoryRequest request) {
         String slug = request.slug().trim();
         if (categories.existsBySlug(slug)) throw new DuplicateKeyException("Đường dẫn (slug) danh mục đã tồn tại.");
         Category category = new Category(request.name().trim(), slug);
@@ -28,7 +29,7 @@ public class CategoryService {
         return categories.save(category);
     }
 
-    public Category update(UUID id, CategoryController.CategoryRequest request) {
+    public Category update(UUID id, CategoryRequest request) {
         Category category = find(id);
         String slug = request.slug().trim();
         if (categories.existsBySlugAndIdNot(slug, id)) throw new DuplicateKeyException("Đường dẫn (slug) danh mục đã tồn tại.");

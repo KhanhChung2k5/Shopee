@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.catalog;
 
+import com.chotomua.backend.modules.catalog.dto.WarehouseRequest;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -12,12 +13,12 @@ public class WarehouseService {
     public WarehouseService(WarehouseRepository warehouses) { this.warehouses = warehouses; }
     @Transactional(readOnly = true) public List<Warehouse> list() { return warehouses.findAll(); }
     @Transactional(readOnly = true) public Warehouse get(UUID id) { return find(id); }
-    public Warehouse create(WarehouseController.WarehouseRequest request) {
+    public Warehouse create(WarehouseRequest request) {
         Warehouse warehouse = new Warehouse(request.name().trim());
         warehouse.setAddress(trimToNull(request.address()));
         return warehouses.save(warehouse);
     }
-    public Warehouse update(UUID id, WarehouseController.WarehouseRequest request) {
+    public Warehouse update(UUID id, WarehouseRequest request) {
         Warehouse warehouse = find(id);
         warehouse.setName(request.name().trim());
         warehouse.setAddress(trimToNull(request.address()));

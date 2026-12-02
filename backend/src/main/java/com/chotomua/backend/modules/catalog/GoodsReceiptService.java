@@ -1,16 +1,17 @@
 package com.chotomua.backend.modules.catalog;
 
+import com.chotomua.backend.modules.catalog.dto.CreateGoodsReceiptRequest;
+import com.chotomua.backend.modules.catalog.dto.GoodsReceiptItemRequest;
+import com.chotomua.backend.modules.catalog.dto.GoodsReceiptResponse;
 import com.chotomua.backend.modules.identity.Employee;
 import com.chotomua.backend.modules.identity.EmployeeRepository;
-import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
@@ -33,18 +34,18 @@ public class GoodsReceiptService {
     }
 
     @Transactional(readOnly = true)
-    public List<GoodsReceiptController.GoodsReceiptResponse> list() {
+    public List<GoodsReceiptResponse> list() {
         return receipts.findAllByOrderByReceivedAtDesc().stream()
-                .map(GoodsReceiptController.GoodsReceiptResponse::from).toList();
+                .map(GoodsReceiptResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public GoodsReceiptController.GoodsReceiptResponse get(UUID id) {
-        return GoodsReceiptController.GoodsReceiptResponse.from(find(id));
+    public GoodsReceiptResponse get(UUID id) {
+        return GoodsReceiptResponse.from(find(id));
     }
 
-    public GoodsReceiptController.GoodsReceiptResponse create(
-            GoodsReceiptController.CreateGoodsReceiptRequest request, Authentication authentication) {
+    public GoodsReceiptResponse create(
+            CreateGoodsReceiptRequest request, Authentication authentication) {
         UUID userId = UUID.fromString(authentication.getName());
         Employee employee = employees.findByUserId(userId)
                 .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy hồ sơ nhân viên của tài khoản hiện tại."));
@@ -54,7 +55,7 @@ public class GoodsReceiptService {
         String code = "GR-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
                 + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         GoodsReceipt receipt = new GoodsReceipt(code, employee, warehouse, trimToNull(request.supplierName()));
-        for (GoodsReceiptController.GoodsReceiptItemRequest itemRequest : request.items()) {
+        for (GoodsReceiptItemRequest itemRequest : request.items()) {
             ProductVariant variant = variants.findById(itemRequest.variantId())
                     .orElseThrow(() -> new CatalogNotFoundException(
                             "Không tìm thấy biến thể sản phẩm: " + itemRequest.variantId()));
@@ -63,10 +64,10 @@ public class GoodsReceiptService {
             }
             receipt.addItem(new GoodsReceiptItem(variant, itemRequest.quantity(), itemRequest.unitCost()));
         }
-        return GoodsReceiptController.GoodsReceiptResponse.from(receipts.save(receipt));
+        return GoodsReceiptResponse.from(receipts.save(receipt));
     }
 
-    public GoodsReceiptController.GoodsReceiptResponse approve(UUID id, Authentication authentication) {
+    public GoodsReceiptResponse approve(UUID id, Authentication authentication) {
         GoodsReceipt receipt = receipts.findByIdForUpdate(id)
                 .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy phiếu nhập: " + id));
         Employee approver = requireDecider(receipt, authentication);
@@ -75,14 +76,14 @@ public class GoodsReceiptService {
                 .toList();
         inventoryStockService.importForReceipt(receipt.getId(), receipt.getWarehouse(), importLines);
         receipt.decide("approved", approver);
-        return GoodsReceiptController.GoodsReceiptResponse.from(receipts.save(receipt));
+        return GoodsReceiptResponse.from(receipts.save(receipt));
     }
 
-    public GoodsReceiptController.GoodsReceiptResponse reject(UUID id, Authentication authentication) {
+    public GoodsReceiptResponse reject(UUID id, Authentication authentication) {
         GoodsReceipt receipt = receipts.findByIdForUpdate(id)
                 .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy phiếu nhập: " + id));
         receipt.decide("rejected", requireDecider(receipt, authentication));
-        return GoodsReceiptController.GoodsReceiptResponse.from(receipts.save(receipt));
+        return GoodsReceiptResponse.from(receipts.save(receipt));
     }
 
     private Employee requireDecider(GoodsReceipt receipt, Authentication authentication) {

@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.crm.web.catalog;
 
+import com.chotomua.backend.modules.crm.web.dto.AudiencePreviewRequest;
 import com.chotomua.backend.modules.crm.application.catalog.ProductCatalogService;
 import com.chotomua.backend.modules.crm.port.dto.ProductFilter;
 import com.chotomua.backend.modules.crm.web.CurrentActor;
@@ -75,9 +76,5 @@ public class ProductCatalogController {
     @GetMapping("/customers/{userId}/delivered-orders")
     public Map<String, List<DeliveredOrderSummary>> deliveredOrders(@PathVariable UUID userId) {
         return Map.of("orders", catalog.deliveredOrders(currentActor.requireUserId(), userId));
-    }
-
-    /** Thân yêu cầu ước tính người mua. */
-    public record AudiencePreviewRequest(List<UUID> productIds, ProductFilter filter) {
     }
 }

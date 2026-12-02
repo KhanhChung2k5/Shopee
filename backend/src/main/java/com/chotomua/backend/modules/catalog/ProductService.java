@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.catalog;
 
+import com.chotomua.backend.modules.catalog.dto.ProductRequest;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -22,8 +23,8 @@ public class ProductService {
     }
     @Transactional(readOnly = true) public List<Product> list() { return products.findAll(); }
     @Transactional(readOnly = true) public Product get(UUID id) { return find(id); }
-    public Product create(ProductController.ProductRequest request) { Product product = new Product(request.name().trim()); apply(product, request); return products.save(product); }
-    public Product update(UUID id, ProductController.ProductRequest request) { Product product = find(id); product.setName(request.name().trim()); apply(product, request); return products.save(product); }
+    public Product create(ProductRequest request) { Product product = new Product(request.name().trim()); apply(product, request); return products.save(product); }
+    public Product update(UUID id, ProductRequest request) { Product product = find(id); product.setName(request.name().trim()); apply(product, request); return products.save(product); }
     public void delete(UUID id) {
         try { products.delete(find(id)); products.flush(); }
         catch (DataIntegrityViolationException exception) { throw new IllegalStateException("Sản phẩm đã có trong đơn hàng, phiếu nhập, khuyến mãi hoặc giỏ hàng nên không xoá được. Hãy chuyển trạng thái sang Bản nháp để ẩn khỏi cửa hàng."); }
@@ -37,7 +38,7 @@ public class ProductService {
         return products.save(product);
     }
     private Product find(UUID id) { return products.findById(id).orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy sản phẩm: " + id)); }
-    private void apply(Product product, ProductController.ProductRequest request) {
+    private void apply(Product product, ProductRequest request) {
         product.setCategory(request.categoryId() == null ? null : categories.findById(request.categoryId()).orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy danh mục: " + request.categoryId())));
         product.setBrandName(request.brandName()); product.setDescription(request.description()); product.setStatus(request.status() == null ? "draft" : request.status());
         product.setProductType(request.productType() == null ? "accessory" : request.productType()); product.setPlatforms(request.platforms()); product.setPublisher(request.publisher()); product.setGenre(request.genre());
