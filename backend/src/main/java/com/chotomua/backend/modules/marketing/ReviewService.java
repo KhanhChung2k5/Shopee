@@ -6,6 +6,7 @@ import com.chotomua.backend.modules.marketing.dto.OrderReviewsResponse;
 import com.chotomua.backend.modules.marketing.dto.ProductReviewsResponse;
 import com.chotomua.backend.modules.marketing.dto.ReviewManageResponse;
 import com.chotomua.backend.modules.marketing.dto.ReviewRequest;
+import com.chotomua.backend.modules.marketing.dto.ReviewResponse;
 import com.chotomua.backend.modules.marketing.dto.ReviewShowcaseResponse;
 import com.chotomua.backend.modules.order.Order;
 import com.chotomua.backend.modules.order.OrderItem;
@@ -84,7 +85,7 @@ public class ReviewService {
 
     /** Only CS staff answer a review (or change their answer). */
     @Transactional
-    public Review reply(UUID staffUserId, UUID reviewId, String replyText) {
+    public ReviewResponse reply(UUID staffUserId, UUID reviewId, String replyText) {
         Employee employee = employees.findByUserId(staffUserId)
                 .orElseThrow(() -> new AccessDeniedException("Không tìm thấy nhân viên"));
         if (!"cs".equals(employee.getDepartment())) {
@@ -92,7 +93,7 @@ public class ReviewService {
         }
         Review review = reviews.findById(reviewId).orElseThrow(() -> new NoSuchElementException("Không tìm thấy đánh giá"));
         review.reply(employee.getId(), replyText.trim());
-        return reviews.save(review);
+        return ReviewResponse.from(reviews.save(review));
     }
 
     /** Every line of the buyer's order with its review, if any, and whether it can be reviewed or changed now. */
@@ -108,7 +109,7 @@ public class ReviewService {
             String blocked = blockedReason(order, line, deadline);
             Review review = byItem.get(line.getId());
             return new OrderReviewsResponse.Line(line.getId(),
-                    review == null ? null : com.chotomua.backend.modules.marketing.dto.ReviewResponse.from(review),
+                    review == null ? null : ReviewResponse.from(review),
                     review == null && blocked == null,
                     review != null && open,
                     review == null ? blocked : null);
@@ -117,21 +118,21 @@ public class ReviewService {
     }
 
     @Transactional
-    public Review create(UUID buyerId, ReviewRequest request) {
+    public ReviewResponse create(UUID buyerId, ReviewRequest request) {
         OrderItem line = items.findById(request.orderItemId()).orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm trong đơn"));
         Order order = orders.findByIdAndUserId(line.getOrderId(), buyerId)
                 .orElseThrow(() -> new AccessDeniedException("Bạn chỉ đánh giá được sản phẩm trong đơn của mình"));
         String blocked = blockedReason(order, line, deadline(order));
         if (blocked != null) throw new IllegalStateException(blocked);
         if (reviews.findByOrderItemId(line.getId()).isPresent()) throw new IllegalStateException("Bạn đã đánh giá sản phẩm này");
-        return reviews.save(new Review(buyerId, line.getId(), request.rating(), clean(request.comment())));
+        return ReviewResponse.from(reviews.save(new Review(buyerId, line.getId(), request.rating(), clean(request.comment()))));
     }
 
     @Transactional
-    public Review edit(UUID buyerId, UUID reviewId, ReviewRequest request) {
+    public ReviewResponse edit(UUID buyerId, UUID reviewId, ReviewRequest request) {
         Review review = ownReview(buyerId, reviewId);
         review.edit(request.rating(), clean(request.comment()));
-        return reviews.save(review);
+        return ReviewResponse.from(reviews.save(review));
     }
 
     @Transactional

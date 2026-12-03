@@ -60,12 +60,12 @@ public class ReviewController {
 
     @PostMapping
     public ResponseEntity<ReviewResponse> create(Authentication auth, @Valid @RequestBody ReviewRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ReviewResponse.from(service.create(userId(auth), request)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(userId(auth), request));
     }
 
     @PutMapping("/{id}")
     public ReviewResponse edit(Authentication auth, @PathVariable UUID id, @Valid @RequestBody ReviewRequest request) {
-        return ReviewResponse.from(service.edit(userId(auth), id, request));
+        return service.edit(userId(auth), id, request);
     }
 
     @DeleteMapping("/{id}")
@@ -77,7 +77,7 @@ public class ReviewController {
     /** CS answers a review (or changes their answer) — from the admin page or the product page. */
     @PatchMapping("/{id}/reply")
     public ReviewResponse reply(Authentication auth, @PathVariable UUID id, @Valid @RequestBody ReviewReplyRequest request) {
-        return ReviewResponse.from(service.reply(userId(auth), id, request.replyText()));
+        return service.reply(userId(auth), id, request.replyText());
     }
 
     private static UUID userId(Authentication auth) {

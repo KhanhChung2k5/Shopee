@@ -1,5 +1,7 @@
 package com.chotomua.backend.modules.catalog;
 
+import com.chotomua.backend.modules.catalog.dto.MovementResponse;
+import com.chotomua.backend.modules.catalog.dto.StockResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,18 +27,24 @@ public class InventoryStockService {
         this.warehouses = warehouses;
     }
 
+    /** Mapped to DTOs inside the transaction: the variant, product and warehouse are lazy (open-in-view is off). */
     @Transactional(readOnly = true)
-    public List<InventoryStock> listStocks(UUID warehouseId, UUID variantId) {
+    public List<StockResponse> listStocks(UUID warehouseId, UUID variantId) {
+        List<InventoryStock> result;
         if (warehouseId != null && variantId != null) {
-            return stocks.findStockByVariantAndWarehouse(variantId, warehouseId).stream().toList();
+            result = stocks.findStockByVariantAndWarehouse(variantId, warehouseId).stream().toList();
+        } else if (warehouseId != null) {
+            result = stocks.findByWarehouse_Id(warehouseId);
+        } else if (variantId != null) {
+            result = stocks.findByVariant_Id(variantId);
+        } else {
+            result = stocks.findAllByOrderByIdAsc();
         }
-        if (warehouseId != null) return stocks.findByWarehouse_Id(warehouseId);
-        if (variantId != null) return stocks.findByVariant_Id(variantId);
-        return stocks.findAllByOrderByIdAsc();
+        return result.stream().map(StockResponse::from).toList();
     }
 
     @Transactional
-    public InventoryStock setStock(UUID variantId, UUID warehouseId, Integer quantity) {
+    public StockResponse setStock(UUID variantId, UUID warehouseId, Integer quantity) {
         ProductVariant variant = variants.findById(variantId)
                 .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + variantId));
         Warehouse warehouse = warehouses.findById(warehouseId)
@@ -54,24 +62,24 @@ public class InventoryStockService {
         if (change != 0) {
             movements.save(new InventoryMovement(savedStock, "adjust", change));
         }
-        return savedStock;
+        return StockResponse.from(savedStock);
     }
 
     @Transactional
-    public InventoryStock exportFromWarehouse(UUID variantId, UUID warehouseId, Integer quantity) {
+    public StockResponse exportFromWarehouse(UUID variantId, UUID warehouseId, Integer quantity) {
         variants.findById(variantId)
                 .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy biến thể sản phẩm: " + variantId));
         Warehouse warehouse = warehouses.findById(warehouseId)
                 .orElseThrow(() -> new CatalogNotFoundException("Không tìm thấy kho: " + warehouseId));
-        return exportStock(warehouse.getId(), new ExportLine(variantId, quantity));
+        return StockResponse.from(exportStock(warehouse.getId(), new ExportLine(variantId, quantity)));
     }
 
     @Transactional(readOnly = true)
-    public List<InventoryMovement> movements(UUID stockId) {
+    public List<MovementResponse> movements(UUID stockId) {
         if (!stocks.existsById(stockId)) {
             throw new CatalogNotFoundException("Inventory stock not found: " + stockId);
         }
-        return movements.findByStock_IdOrderByOccurredAtDesc(stockId);
+        return movements.findByStock_IdOrderByOccurredAtDesc(stockId).stream().map(MovementResponse::from).toList();
     }
 
     /** Adds goods-receipt lines and their audit rows in the receipt approval transaction. */

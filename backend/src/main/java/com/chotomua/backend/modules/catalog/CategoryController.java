@@ -32,26 +32,26 @@ public class CategoryController {
     @GetMapping
     @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "'all'")
     public List<CategoryResponse> list() {
-        return categoryService.list().stream().map(CategoryResponse::from).toList();
+        return categoryService.list();
     }
 
     @GetMapping("/{id}")
     @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "#id")
     public CategoryResponse get(@PathVariable UUID id) {
-        return CategoryResponse.from(categoryService.get(id));
+        return categoryService.get(id);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.CATEGORIES, CacheConfig.PUBLIC_PRODUCTS}, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse create(@Valid @RequestBody CategoryRequest request) {
-        return CategoryResponse.from(categoryService.create(request));
+        return categoryService.create(request);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.CATEGORIES, CacheConfig.PUBLIC_PRODUCTS}, allEntries = true)
     @PutMapping("/{id}")
     public CategoryResponse update(@PathVariable UUID id, @Valid @RequestBody CategoryRequest request) {
-        return CategoryResponse.from(categoryService.update(id, request));
+        return categoryService.update(id, request);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.CATEGORIES, CacheConfig.PUBLIC_PRODUCTS}, allEntries = true)

@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.catalog;
 
+import com.chotomua.backend.modules.catalog.dto.CategoryResponse;
 import com.chotomua.backend.modules.catalog.dto.CategoryRequest;
 import java.util.List;
 import java.util.UUID;
@@ -16,20 +17,20 @@ public class CategoryService {
     public CategoryService(CategoryRepository categories) { this.categories = categories; }
 
     @Transactional(readOnly = true)
-    public List<Category> list() { return categories.findAll(); }
+    public List<CategoryResponse> list() { return categories.findAll().stream().map(CategoryResponse::from).toList(); }
 
     @Transactional(readOnly = true)
-    public Category get(UUID id) { return find(id); }
+    public CategoryResponse get(UUID id) { return CategoryResponse.from(find(id)); }
 
-    public Category create(CategoryRequest request) {
+    public CategoryResponse create(CategoryRequest request) {
         String slug = request.slug().trim();
         if (categories.existsBySlug(slug)) throw new DuplicateKeyException("Đường dẫn (slug) danh mục đã tồn tại.");
         Category category = new Category(request.name().trim(), slug);
         category.setParent(parent(request.parentId()));
-        return categories.save(category);
+        return CategoryResponse.from(categories.save(category));
     }
 
-    public Category update(UUID id, CategoryRequest request) {
+    public CategoryResponse update(UUID id, CategoryRequest request) {
         Category category = find(id);
         String slug = request.slug().trim();
         if (categories.existsBySlugAndIdNot(slug, id)) throw new DuplicateKeyException("Đường dẫn (slug) danh mục đã tồn tại.");
@@ -38,7 +39,7 @@ public class CategoryService {
         category.setName(request.name().trim());
         category.setSlug(slug);
         category.setParent(candidateParent);
-        return categories.save(category);
+        return CategoryResponse.from(categories.save(category));
     }
 
     public void delete(UUID id) { categories.delete(find(id)); }

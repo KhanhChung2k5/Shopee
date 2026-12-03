@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.chotomua.backend.modules.catalog.dto.StockResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -87,9 +88,9 @@ class InventoryStockServiceTest {
         when(stocks.save(any(InventoryStock.class))).thenAnswer(call -> call.getArgument(0));
         when(movements.save(any(InventoryMovement.class))).thenAnswer(call -> call.getArgument(0));
 
-        InventoryStock updated = service.setStock(variantId, warehouseId, 5);
+        StockResponse updated = service.setStock(variantId, warehouseId, 5);
 
-        assertThat(updated.getQuantity()).isEqualTo(5);
+        assertThat(updated.quantity()).isEqualTo(5);
         ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
         verify(movements).save(movementCaptor.capture());
         assertThat(movementCaptor.getValue().getType()).isEqualTo("adjust");

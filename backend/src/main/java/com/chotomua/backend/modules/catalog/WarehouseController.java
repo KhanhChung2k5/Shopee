@@ -32,25 +32,25 @@ public class WarehouseController {
     @GetMapping
     @Cacheable(cacheNames = CacheConfig.WAREHOUSES, key = "'all'")
     public List<WarehouseResponse> list() {
-        return warehouseService.list().stream().map(WarehouseResponse::from).toList();
+        return warehouseService.list();
     }
 
     @GetMapping("/{id}")
     public WarehouseResponse get(@PathVariable UUID id) {
-        return WarehouseResponse.from(warehouseService.get(id));
+        return warehouseService.get(id);
     }
 
     @CacheEvict(cacheNames = CacheConfig.WAREHOUSES, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public WarehouseResponse create(@Valid @RequestBody WarehouseRequest request) {
-        return WarehouseResponse.from(warehouseService.create(request));
+        return warehouseService.create(request);
     }
 
     @CacheEvict(cacheNames = CacheConfig.WAREHOUSES, allEntries = true)
     @PutMapping("/{id}")
     public WarehouseResponse update(@PathVariable UUID id, @Valid @RequestBody WarehouseRequest request) {
-        return WarehouseResponse.from(warehouseService.update(id, request));
+        return warehouseService.update(id, request);
     }
 
     @CacheEvict(cacheNames = CacheConfig.WAREHOUSES, allEntries = true)

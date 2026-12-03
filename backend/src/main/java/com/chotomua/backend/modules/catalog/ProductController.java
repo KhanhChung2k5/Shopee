@@ -33,25 +33,25 @@ public class ProductController {
 
     @GetMapping
     public List<ProductResponse> list() {
-        return productService.list().stream().map(ProductResponse::from).toList();
+        return productService.list();
     }
 
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable UUID id) {
-        return ProductResponse.from(productService.get(id));
+        return productService.get(id);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse create(@Valid @RequestBody ProductRequest request) {
-        return ProductResponse.from(productService.create(request));
+        return productService.create(request);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable UUID id, @Valid @RequestBody ProductRequest request) {
-        return ProductResponse.from(productService.update(id, request));
+        return productService.update(id, request);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS}, allEntries = true)
@@ -67,7 +67,7 @@ public class ProductController {
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse uploadImages(@PathVariable UUID id, @RequestPart("files") List<MultipartFile> files)
             throws IOException {
-        return ProductResponse.from(productService.uploadImages(id, files));
+        return productService.uploadImages(id, files);
     }
 
 }

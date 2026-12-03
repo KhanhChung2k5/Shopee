@@ -31,27 +31,25 @@ public class InventoryController {
     @GetMapping("/stocks")
     public List<StockResponse> listStocks(@RequestParam(required = false) UUID warehouseId,
                                           @RequestParam(required = false) UUID variantId) {
-        return inventoryStockService.listStocks(warehouseId, variantId).stream().map(StockResponse::from).toList();
+        return inventoryStockService.listStocks(warehouseId, variantId);
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS, CacheConfig.MANAGEMENT_REPORTS}, allEntries = true)
     @PutMapping("/stocks/{variantId}/{warehouseId}")
     public StockResponse setStock(@PathVariable UUID variantId, @PathVariable UUID warehouseId,
                                   @Valid @RequestBody SetStockRequest request) {
-        return StockResponse.from(inventoryStockService.setStock(variantId, warehouseId, request.quantity()));
+        return inventoryStockService.setStock(variantId, warehouseId, request.quantity());
     }
 
     @CacheEvict(cacheNames = {CacheConfig.PUBLIC_PRODUCTS, CacheConfig.PUBLIC_PRODUCT, CacheConfig.TOP_SELLERS, CacheConfig.MANAGEMENT_REPORTS}, allEntries = true)
     @PostMapping("/exports")
     public StockResponse exportStock(@Valid @RequestBody ExportStockRequest request) {
-        return StockResponse.from(inventoryStockService.exportFromWarehouse(
-                request.variantId(), request.warehouseId(), request.quantity()));
+        return inventoryStockService.exportFromWarehouse(request.variantId(), request.warehouseId(), request.quantity());
     }
 
     @GetMapping("/stocks/{stockId}/movements")
     public List<MovementResponse> movements(@PathVariable UUID stockId) {
-        return inventoryStockService.movements(stockId).stream()
-                .map(MovementResponse::from).toList();
+        return inventoryStockService.movements(stockId);
     }
 
 }
