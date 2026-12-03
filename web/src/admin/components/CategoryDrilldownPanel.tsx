@@ -40,9 +40,6 @@ const sameScreen = (x: Screen, y: Screen) =>
 
 const PLOT_HEIGHT = 150
 
-/** Quý chưa đủ: giữ ô nhưng không vẽ cột để không bị so với các quý trọn vẹn. */
-const isEmptyQuarter = (period: Period) => period.kind === 'quarter' && period.partial
-
 const shortDate = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
 /** Từ 100 triệu trở lên bỏ phần lẻ để ba nhãn cạnh nhau không đè lên nhau. */
 const barLabel = (value: number) => axisMoney(value >= 1e8 && value < 1e9 ? Math.round(value / 1e6) * 1e6 : value)
@@ -78,7 +75,7 @@ function summarizeProducts(days: ProductDayInput[], range: { from: string; to: s
 
 /**
  * Doanh thu của ba danh mục, mỗi mốc thời gian một biểu đồ 3 cột dùng chung thang đo.
- * Mặc định: mỗi quý một ô, hai ô một dòng; quý chưa đủ để trống nhưng vẫn bấm được. Bấm Quý → Tháng → Tuần; bảng bên phải theo mốc đang chọn.
+ * Mặc định: mỗi quý một ô, hai ô một dòng; quý đang chạy vẽ doanh thu tính đến hôm nay. Bấm Quý → Tháng → Tuần; bảng bên phải theo mốc đang chọn.
  * Đặt `key` theo khoảng ngày để mốc đang chọn được xoá khi đổi bộ lọc.
  */
 export function CategoryDrilldownPanel({ title, from, to, days, orderDays, productDays }: {
@@ -107,8 +104,7 @@ export function CategoryDrilldownPanel({ title, from, to, days, orderDays, produ
           : view === 'month' ? monthsIn(from, end) : weeksIn(from, end)
     return periods.map((period) => ({ period, bars: summarize(days, period) }))
   }, [days, from, to, view, quarter, month])
-  // Quý chưa đủ không vẽ cột nên không tính vào thang đo.
-  const peak = Math.max(1, ...charts.filter((chart) => !isEmptyQuarter(chart.period)).flatMap((chart) => chart.bars.map((bar) => bar.revenue)))
+  const peak = Math.max(1, ...charts.flatMap((chart) => chart.bars.map((bar) => bar.revenue)))
 
   const scope = useMemo(() => week ?? month ?? quarter ?? { from, to }, [week, month, quarter, from, to])
   const rows = summarize(days, scope).filter((row) => category === 'all' || row.type === category)
@@ -289,23 +285,15 @@ function PeriodChart({ period, bars, peak, selected, onOpen }: {
 }) {
   const hint = period.kind === 'quarter' ? 'bấm để xem các tháng' : period.kind === 'month' ? 'bấm để xem các tuần' : 'bấm để lọc bảng'
   const showRange = period.partial || period.kind === 'week'
-  const empty = isEmptyQuarter(period)
   return (
     <button type="button" onClick={onOpen} aria-pressed={period.kind === 'week' ? selected : undefined}
-      aria-label={empty ? `${period.label}: chưa đủ quý; ${hint}` : `${period.label}: ${bars.map((bar) => `${bar.name} ${formatVnd(bar.revenue)}`).join(', ')}; ${hint}`}
+      aria-label={`${period.label}${period.partial ? ' (đang chạy)' : ''}: ${bars.map((bar) => `${bar.name} ${formatVnd(bar.revenue)}`).join(', ')}; ${hint}`}
       className={cx('flex min-w-0 cursor-pointer flex-col rounded-lg border px-1 py-2 transition-colors',
-        empty && 'border-dashed !border-outline-variant',
         selected ? 'border-primary bg-primary-fixed/50' : 'border-line bg-surface-container-lowest hover:border-primary')}>
       <span className="text-center font-title-md text-title-md text-on-surface">{period.label}</span>
       <span className="h-4 text-center text-[11px] leading-4 text-on-surface-variant">
         {showRange ? `${shortDate(period.from)} – ${shortDate(period.to)}` : ''}
       </span>
-      {empty ? (
-        <span className="flex min-h-40 flex-1 flex-col items-center justify-center gap-1 px-2 text-center text-on-surface-variant">
-          <span className="font-label-md text-label-md">Chưa đủ quý</span>
-          <span className="font-label-md text-label-md text-primary">Xem các tháng</span>
-        </span>
-      ) : (
         <>
           <span className="mt-1 grid w-full grid-cols-3 border-b border-outline-variant">
             {bars.map((bar) => (
@@ -320,7 +308,6 @@ function PeriodChart({ period, bars, peak, selected, onOpen }: {
             {bars.map((bar) => <span key={bar.type} className="px-0.5 text-center">{bar.name}</span>)}
           </span>
         </>
-      )}
     </button>
   )
 }

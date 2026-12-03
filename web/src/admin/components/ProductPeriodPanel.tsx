@@ -30,7 +30,7 @@ interface Column {
   note?: string
   from: string
   to: string
-  /** Quý chưa đủ: để trống ô (chỉ hiện số khi đang xếp theo quý này) nhưng vẫn cộng vào TC. Quý chưa tới cũng để trống. */
+  /** Quý chưa tới: để trống ô. */
   blank?: boolean
   /** Có nút xem các tháng của quý này. */
   quarter?: number
@@ -68,7 +68,8 @@ function buildColumns(mode: Mode, year: number, span: Span, openQuarter: number 
     const to = monthKey(year, q * 3)
     const base = { key: `Q${q}`, label: `Q${q}`, from, to }
     if (from > current) return { ...base, note: 'Chưa tới', blank: true }
-    if (to >= current) return { ...base, note: 'Chưa đủ quý', blank: true, quarter: q }
+    // Quý đang chạy: hiện doanh thu tính đến hôm nay, cộng dần theo ngày.
+    if (to >= current) return { ...base, note: 'Đang chạy', quarter: q }
     return { ...base, quarter: q }
   })
 }
@@ -111,7 +112,8 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
   const [sortKey, setSortKey] = useState('TC')
 
   const years = useMemo(
-    () => [...new Set([...months.map((row) => Number(row.month.slice(0, 4))), thisYear])].sort((x, y) => x - y),
+    // Luôn có 3 năm gần nhất (kể cả năm chưa có đơn), cộng thêm năm cũ hơn nếu có dữ liệu.
+    () => [...new Set([...months.map((row) => Number(row.month.slice(0, 4))), thisYear - 2, thisYear - 1, thisYear])].sort((x, y) => x - y),
     [months, thisYear],
   )
   const columns = useMemo(() => buildColumns(mode, year, span, openQuarter, years, today), [mode, year, span, openQuarter, years, today])
@@ -120,7 +122,7 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
   const ranked = useMemo(() => rankProducts(months, columns, sortIndex), [months, columns, sortIndex])
   const rows = top === 0 ? ranked : ranked.slice(0, top)
   const peak = Math.max(1, ...rows.flatMap((row) => row.cells.filter((_, i) => !isBlank(i)).map((cell) => cell.revenue)))
-  const hasUnfinished = columns.some((column) => column.blank && canSort(column))
+  const hasRunning = columns.some((column) => column.note === 'Đang chạy')
   const sortLabel = sortIndex < 0 ? 'TC' : columns[sortIndex].label
 
   const changeMode = (next: Mode) => { setMode(next); setOpenQuarter(null) }
@@ -178,7 +180,7 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
                       : column.label}
                     {column.note && (
                       <span className="block text-[11px] font-normal leading-4 text-on-surface-variant">
-                        {column.blank && !isBlank(i) ? 'Tính đến hôm nay' : column.note}
+                        {column.note}
                       </span>
                     )}
                     {column.quarter !== undefined && (
@@ -231,7 +233,7 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
       )}
       {mode === 'quarter' && openQuarter === null && (
         <p className="px-1 pt-2 font-body-sm text-body-sm text-on-surface-variant">
-          Bấm “Xem tháng” để xem từng tháng của quý.{hasUnfinished && ' Quý chưa đủ để trống, bấm tên quý để xếp hạng và hiện doanh thu đến hôm nay. TC luôn gồm phần doanh thu này.'}
+          Bấm “Xem tháng” để xem từng tháng của quý.{hasRunning && ' Quý đang chạy hiện doanh thu tính đến hôm nay và tăng dần đến hết quý.'}
         </p>
       )}
     </section>
