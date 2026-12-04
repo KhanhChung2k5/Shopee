@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
 import type { PanelCommon, ProductDiscount, ProgramLink, PromotionProgram } from './types'
 import { NEW, errorMessage, money, productValue } from './types'
-import { buttonClass } from '../../components/ui'
+import { buttonClass, cx } from '../../components/ui'
+import { formatVnd, resolveCatalogImageUrl } from '../../lib/catalog'
 import { useDialog } from '../../state/DialogContext'
 import VariantPicker from '../components/VariantPicker'
 import { variantLabel, type VariantOption } from '../variants'
@@ -80,6 +81,7 @@ export function ProductForm({ token, programs, variants, discount, defaultProgra
     event.preventDefault()
     if (busy) return
     if (!form.variantId) { setError('Chọn sản phẩm được ưu đãi.'); return }
+    if (notCheaper) { setError('Giá ưu đãi phải thấp hơn giá bán hiện tại.'); return }
     setBusy(true)
     setError(null)
     try {
@@ -118,6 +120,18 @@ export function ProductForm({ token, programs, variants, discount, defaultProgra
   }
 
   const variant = variants.find((item) => item.id === form.variantId)
+  // Xem trước giá khách thấy, so với giá bán hiện tại của sản phẩm.
+  const basePrice = variant?.price ?? null
+  const amount = Number(form.amount)
+  const finalPrice = basePrice == null || !form.amount || !(amount > 0) ? null
+    : isFlash ? amount : Math.round(basePrice * (1 - Math.min(amount, 100) / 100))
+  const percentOff = basePrice && finalPrice != null ? Math.round((1 - finalPrice / basePrice) * 100) : null
+  const notCheaper = basePrice != null && finalPrice != null && finalPrice >= basePrice
+  // Gợi ý nhanh: % giảm, hoặc giá Flash tương ứng với % giảm đó (làm tròn nghìn).
+  const presets = [10, 15, 20, 30, 50]
+  const applyPreset = (percent: number) => set({
+    amount: isFlash ? String(Math.round((basePrice ?? 0) * (1 - percent / 100) / 1000) * 1000) : String(percent),
+  })
   return (
     <form onSubmit={save}>
       <DetailCard
@@ -142,9 +156,23 @@ export function ProductForm({ token, programs, variants, discount, defaultProgra
               {programs.map((program) => <option key={program.id} value={program.id}>{program.code} · {program.name}</option>)}
             </select>
           </label>
-          <label>Sản phẩm (SKU)
+          <label className="sm:col-span-2">Sản phẩm (SKU)
             <VariantPicker variants={variants.filter((v) => v.status === 'active' || v.id === form.variantId)} value={form.variantId} onChange={(variantId) => set({ variantId })} />
           </label>
+          {variant && (
+            <div className="flex items-center gap-space-sm rounded-lg border border-line bg-surface-container-lowest p-2 sm:col-span-2">
+              {variant.imageUrl
+                ? <img src={resolveCatalogImageUrl(variant.imageUrl)} alt="" className="h-14 w-14 shrink-0 rounded-md bg-surface-container-low object-cover" />
+                : <span className="h-14 w-14 shrink-0 rounded-md bg-surface-container-high" />}
+              <div className="min-w-0 flex-1">
+                <p className="font-body-md text-body-md font-semibold text-on-surface">{variantLabel(variant)}</p>
+                <p className="font-label-md text-label-md text-on-surface-variant">
+                  Giá bán hiện tại: <strong className="text-on-surface">{basePrice != null ? formatVnd(basePrice) : '—'}</strong>
+                  {variant.status !== 'active' && ' · đang ngừng bán'}
+                </p>
+              </div>
+            </div>
+          )}
         </FormSection>
         <FormSection title="Mức ưu đãi">
           <label>Kiểu ưu đãi
@@ -156,6 +184,26 @@ export function ProductForm({ token, programs, variants, discount, defaultProgra
           <label>{isFlash ? 'Giá Flash Sale (₫)' : 'Phần trăm giảm (%)'}
             <input type="number" required min="0.01" max={isFlash ? '9999999999.99' : '100'} step="0.01" disabled={locked} value={form.amount} onChange={(e) => set({ amount: e.target.value })} />
           </label>
+          {!locked && basePrice != null && (
+            <div className="flex flex-wrap items-center gap-1.5 sm:col-span-2">
+              <span className="font-label-md text-label-md text-on-surface-variant">{isFlash ? 'Đặt nhanh giá giảm:' : 'Chọn nhanh:'}</span>
+              {presets.map((percent) => (
+                <button key={percent} type="button" onClick={() => applyPreset(percent)}
+                  className={cx('cursor-pointer rounded-full border px-3 py-0.5 font-label-md text-label-md',
+                    percentOff === percent ? 'border-primary bg-primary text-on-primary' : 'border-line text-on-surface hover:border-primary')}>
+                  -{percent}%
+                </button>
+              ))}
+            </div>
+          )}
+          {finalPrice != null && basePrice != null && (
+            <p className={cx('rounded-lg px-space-sm py-2 font-body-md text-body-md sm:col-span-2',
+              notCheaper ? 'bg-error-container text-on-error-container' : 'bg-primary-fixed/50 text-on-primary-fixed')} aria-live="polite">
+              {notCheaper
+                ? <>Giá ưu đãi phải thấp hơn giá bán hiện tại ({formatVnd(basePrice)}).</>
+                : <>Khách thấy: <s className="opacity-70">{formatVnd(basePrice)}</s> → <strong>{formatVnd(finalPrice)}</strong> (giảm {percentOff}%, bớt {formatVnd(basePrice - finalPrice)})</>}
+            </p>
+          )}
           {isFlash && (
             <label>Số lượng bán ở giá Flash
               <input type="number" required min="1" step="1" disabled={locked} value={form.limitQty} onChange={(e) => set({ limitQty: e.target.value })} />

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError, apiFetch } from '../../lib/api'
-import { describeAttributes, resolveCatalogImageUrl, type InventoryMovement, type InventoryStock } from '../../lib/catalog'
+import { describeAttributes, resolveCatalogImageUrl, type GoodsReceipt, type InventoryMovement, type InventoryStock } from '../../lib/catalog'
 import { useAuth } from '../../state/AuthContext'
 import { a, chipClass } from '../adminUi'
 import { buttonClass } from '../../components/ui'
 import { useDialog } from '../../state/DialogContext'
 import { RecentViews, SearchBox, StatusFilter } from '../components/ListSearch'
 import { matches, useRecentViews } from '../components/listSearchState'
+import { PanelHeader, PanelSection, SidePanel, sidePanelGrid, usePanelKeys } from '../components/SidePanel'
+import { orderCode } from '../orders'
 
 interface Warehouse { id: string; name: string; address: string | null }
 const movementLabel: Record<InventoryMovement['type'], string> = { import: 'Nhập hàng', export: 'Xuất hàng', adjust: 'Điều chỉnh' }
@@ -27,7 +30,9 @@ export default function AdminInventoryPage() {
   const viewed = useRecentViews('inventory')
   const openStock = (stock: InventoryStock) => { setSelected(stock); viewed.push(stock.id, `${stock.productName} · ${stock.warehouseName}`) }
   const [selected, setSelected] = useState<InventoryStock | null>(null)
-  const [movements, setMovements] = useState<InventoryMovement[]>([])
+  const [movements, setMovements] = useState<InventoryMovement[] | null>(null)
+  /** Mã phiếu nhập theo id, để cột "Tham chiếu" hiện GR-… thay cho mã máy. */
+  const [receiptCodes, setReceiptCodes] = useState<Map<string, string>>(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -42,6 +47,9 @@ export default function AdminInventoryPage() {
       setWarehouses(warehouseData)
       setStocks(stockData)
       setError('')
+      apiFetch<GoodsReceipt[]>('/api/catalog/goods-receipts', {}, token)
+        .then((receipts) => setReceiptCodes(new Map(receipts.map((r) => [r.id, r.code]))))
+        .catch(() => { /* không có mã phiếu thì hiện mã rút gọn */ })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không tải được tồn kho. Cần tài khoản Warehouse/Admin và backend đang chạy.')
     } finally {
@@ -56,9 +64,10 @@ export default function AdminInventoryPage() {
   }, [stocks, selected])
 
   useEffect(() => {
-    if (!token || !selected) { setMovements([]); return }
+    if (!token || !selected) { setMovements(null); return }
+    setMovements(null)
     apiFetch<InventoryMovement[]>(`/api/catalog/inventory/stocks/${selected.id}/movements`, {}, token)
-      .then(setMovements)
+      .then((list) => setMovements([...list].sort((x, y) => y.occurredAt.localeCompare(x.occurredAt))))
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : 'Không tải được lịch sử kho.'))
   }, [token, selected])
 
@@ -71,6 +80,15 @@ export default function AdminInventoryPage() {
     for (const stock of stocks) counts[levelOf(stock)] += 1
     return counts
   }, [stocks])
+  const selectedIndex = selected ? filtered.findIndex((stock) => stock.id === selected.id) : -1
+  const closePanel = useCallback(() => setSelected(null), [])
+  const move = useCallback((step: 1 | -1) => {
+    const next = filtered[selectedIndex + step]
+    if (selectedIndex >= 0 && next) setSelected(next)
+  }, [filtered, selectedIndex])
+  usePanelKeys({ open: !!selected, onClose: closePanel, onMove: move })
+  const col = (always: boolean) => (always || !selected ? '' : 'hidden')
+
   const lowStock = filtered.filter((stock) => stock.availableQuantity < 30).length
 
   const adjust = async (stock: InventoryStock) => {
@@ -133,32 +151,85 @@ export default function AdminInventoryPage() {
     <RecentViews items={viewed.items} onClear={viewed.clear} onOpen={(id) => { const s = stocks.find((x) => x.id === id); if (s) openStock(s) }} />
     {error && <p role="alert" className="font-body-md text-body-md text-error mb-space-md">{error}</p>}
     {lowStock > 0 && <div className={`${a.bulkBar} !bg-error-container !border-error !text-on-error-container`}>⚠ {lowStock} biến thể sắp hết hàng (khả dụng dưới 30)</div>}
-    {loading ? <p>Đang tải tồn kho…</p> : <div className={a.tableWrap}><table className={a.table}>
-      <thead><tr><th>Sản phẩm / biến thể</th><th>Kho</th><th>Tồn thực tế</th><th>Đã giữ</th><th>Khả dụng</th><th>Thao tác</th></tr></thead>
-      <tbody>{filtered.map((stock) => <tr key={stock.id} className={selected?.id === stock.id ? 'is-selected' : ''}>
+    <div className={sidePanelGrid(!!selected)}>
+    <div className="min-w-0">
+    {loading && stocks.length === 0 ? <p>Đang tải tồn kho…</p> : <div className={a.tableWrap}><table className={`${a.table} ${selected ? '!min-w-0' : ''}`}>
+      <thead><tr><th>Sản phẩm / biến thể</th><th className={col(false)}>Kho</th><th className={col(false)}>Tồn thực tế</th><th className={col(false)}>Đã giữ</th><th>Khả dụng</th><th className={col(false)}>Thao tác</th></tr></thead>
+      <tbody>{filtered.map((stock) => <tr key={stock.id} aria-selected={selected?.id === stock.id} className={`cursor-pointer ${selected?.id === stock.id ? 'is-selected' : ''}`} onClick={() => openStock(stock)}>
         <td>
           <div className="flex items-center gap-space-sm min-w-[16rem]">
             {stock.imageUrl
               ? <img src={resolveCatalogImageUrl(stock.imageUrl)} alt="" className="w-12 h-12 rounded-lg object-cover bg-surface-container-low flex-shrink-0" loading="lazy" />
               : <span className="w-12 h-12 rounded-lg bg-surface-container-low flex-shrink-0" />}
             <div className="min-w-0">
-              <button className={`${a.linkButton} text-left`} type="button" onClick={() => openStock(stock)}>{stock.productName}</button>
+              <button className={`${a.linkButton} text-left`} type="button" onClick={(e) => { e.stopPropagation(); openStock(stock) }}>{stock.productName}</button>
               <div className="font-label-md text-label-md text-on-surface-variant">
                 SKU {stock.sku}{describeAttributes(stock.attributes) ? ` · ${describeAttributes(stock.attributes)}` : ''}
               </div>
             </div>
           </div>
         </td>
-        <td>{stock.warehouseName}</td><td>{stock.quantity}</td><td>{stock.reservedQuantity}</td>
+        <td className={col(false)}>{stock.warehouseName}</td><td className={col(false)}>{stock.quantity}</td><td className={col(false)}>{stock.reservedQuantity}</td>
         <td className={stock.availableQuantity < 30 ? 'text-error font-bold' : undefined}>{stock.availableQuantity}</td>
-        <td><div className={a.rowActions}><button type="button" className={buttonClass('outline')} onClick={() => void adjust(stock)}>Điều chỉnh</button><button type="button" className={buttonClass('outline')} disabled={stock.availableQuantity < 1} onClick={() => void exportStock(stock)}>Xuất kho</button></div></td>
+        <td className={col(false)} onClick={(e) => e.stopPropagation()}><div className={a.rowActions}><button type="button" className={buttonClass('outline')} onClick={() => void adjust(stock)}>Điều chỉnh</button><button type="button" className={buttonClass('outline')} disabled={stock.availableQuantity < 1} onClick={() => void exportStock(stock)}>Xuất kho</button></div></td>
       </tr>)}</tbody>
     </table>{filtered.length === 0 && <p className={a.empty}>Chưa có dữ liệu tồn kho.</p>}</div>}
-    {selected && <section className="mt-space-xl">
-      <div className={a.toolbar}><h2 className="font-headline-md text-headline-md text-on-surface">Lịch sử · {selected.productName} ({selected.sku}) / {selected.warehouseName}</h2><button className={buttonClass('outline')} type="button" onClick={() => setSelected(null)}>Đóng</button></div>
-      {movements.length === 0 ? <p>Chưa có biến động tồn kho.</p> : <div className={a.tableWrap}><table className={a.table}><thead><tr><th>Thời gian</th><th>Loại</th><th>Số lượng thay đổi</th><th>Tham chiếu</th></tr></thead><tbody>
-        {movements.map((movement) => <tr key={movement.id}><td>{new Date(movement.occurredAt).toLocaleString('vi-VN')}</td><td>{movementLabel[movement.type]}</td><td>{movement.quantity > 0 ? '+' : ''}{movement.quantity}</td><td>{movement.goodsReceiptId ?? movement.orderId ?? (movement.type === 'export' ? 'Xuất kho thủ công' : 'Điều chỉnh thủ công')}</td></tr>)}
-      </tbody></table></div>}
-    </section>}
+    </div>
+    {selected && <SidePanel label={`Lịch sử tồn kho ${selected.productName}`} onClose={closePanel}>
+      <PanelHeader onClose={closePanel} title={selected.productName}
+        badges={<span className={chipClass(false)}>{selected.warehouseName}</span>}
+        subtitle={<>SKU {selected.sku}{selectedIndex >= 0 && <> · {selectedIndex + 1} / {filtered.length}<span className="hidden md:inline"> · ↑ ↓ chuyển dòng, Esc đóng</span></>}</>} />
+      <div className="space-y-space-md p-space-lg">
+        <PanelSection title="Tồn kho hiện tại">
+          <div className="grid grid-cols-3 gap-space-sm text-center">
+            {([['Tồn thực tế', selected.quantity], ['Đang giữ cho đơn', selected.reservedQuantity], ['Khả dụng', selected.availableQuantity]] as const).map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-surface-container-lowest p-space-sm">
+                <div className="font-label-md text-label-md text-on-surface-variant">{label}</div>
+                <div className={`font-headline-md text-headline-md tabular-nums ${label === 'Khả dụng' && value < 30 ? 'text-error' : ''}`}>{value}</div>
+              </div>
+            ))}
+          </div>
+          <div className={`${a.rowActions} mt-space-sm`}>
+            <button type="button" className={buttonClass('outline', 'sm')} onClick={() => void adjust(selected)}>Điều chỉnh sau kiểm kê</button>
+            <button type="button" className={buttonClass('outline', 'sm')} disabled={selected.availableQuantity < 1} onClick={() => void exportStock(selected)}>Xuất kho thủ công</button>
+          </div>
+        </PanelSection>
+        <PanelSection title={`Lịch sử nhập – xuất${movements ? ` (${movements.length})` : ''}`} hint="Mới nhất ở trên. Bấm mã phiếu / mã đơn để mở.">
+          {!movements ? <p className="text-on-surface-variant">Đang tải lịch sử…</p>
+            : movements.length === 0 ? <p className="text-on-surface-variant">Chưa có biến động tồn kho.</p>
+              : <MovementTable movements={movements} current={selected.quantity} receiptCodes={receiptCodes} />}
+        </PanelSection>
+      </div>
+    </SidePanel>}
+    </div>
   </div>
+}
+
+/** Lịch sử nhập – xuất của một dòng tồn kho, kèm tồn sau mỗi lần (tính lùi từ tồn hiện tại). */
+function MovementTable({ movements, current, receiptCodes }: { movements: InventoryMovement[]; current: number; receiptCodes: Map<string, string> }) {
+  let balance = current
+  return <table className={a.tableCompact}>
+    <thead><tr className="text-left font-label-md text-label-md text-on-surface-variant">
+      <th className="py-1">Thời gian</th><th className="py-1">Loại</th><th className="py-1 text-right">Thay đổi</th><th className="py-1 text-right">Tồn sau</th><th className="py-1">Tham chiếu</th>
+    </tr></thead>
+    <tbody>
+      {movements.map((movement) => {
+        const after = balance
+        balance -= movement.quantity
+        return <tr key={movement.id}>
+          <td className="whitespace-nowrap">{new Date(movement.occurredAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+          <td>{movementLabel[movement.type]}</td>
+          <td className={`text-right font-semibold tabular-nums ${movement.quantity > 0 ? 'text-primary' : 'text-error'}`}>{movement.quantity > 0 ? '+' : ''}{movement.quantity}</td>
+          <td className="text-right tabular-nums">{after}</td>
+          <td>
+            {movement.goodsReceiptId
+              ? <Link className={a.linkButton} to={`/admin/phieu-nhap?id=${movement.goodsReceiptId}`}>{receiptCodes.get(movement.goodsReceiptId) ?? `Phiếu ${movement.goodsReceiptId.slice(0, 8).toUpperCase()}`}</Link>
+              : movement.orderId
+                ? <Link className={a.linkButton} to={`/admin/don-hang/${movement.orderId}`}>Đơn {orderCode(movement.orderId)}</Link>
+                : <span className="text-on-surface-variant">{movement.type === 'export' ? 'Xuất kho thủ công' : 'Điều chỉnh kiểm kê'}</span>}
+          </td>
+        </tr>
+      })}
+    </tbody>
+  </table>
 }

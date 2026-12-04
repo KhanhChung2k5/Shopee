@@ -83,6 +83,8 @@ export function pageButtonClass(active: boolean) {
   )
 }
 
+export { pageItems } from '../lib/pagination'
+
 /** status-pill replacement: account / publish / receipt states. */
 export function statusPillClass(tone: 'active' | 'locked' | 'deleted' | 'info') {
   const tones = {

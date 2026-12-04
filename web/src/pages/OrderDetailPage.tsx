@@ -6,6 +6,7 @@ import { formatVnd } from '../lib/catalog'
 import { apiFetch, ApiError } from '../lib/api'
 import { SHIPMENT_LABEL, STATUS_LABEL, STATUS_TONE, formatOrderDate as formatDate, type OrderStatus } from '../lib/orderStatus'
 import { useAuth } from '../state/AuthContext'
+import { useDialog } from '../state/DialogContext'
 import type { Refund } from '../lib/refunds'
 import { CancellationRefundCard, ItemRefund } from './OrderRefunds'
 import { fetchOrderInvoices, invoiceDate, type OrderInvoices } from '../lib/invoices'
@@ -491,6 +492,7 @@ function OrderItemReview({ line, deadline, orderItemId, productName, token, onCh
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const { confirm } = useDialog()
   const [error, setError] = useState<string | null>(null)
   const until = deadline ? new Date(deadline).toLocaleDateString('vi-VN') : null
 
@@ -523,7 +525,9 @@ function OrderItemReview({ line, deadline, orderItemId, productName, token, onCh
   }
 
   const remove = async () => {
-    if (!review || !window.confirm(`Xoá đánh giá của bạn về ${productName}?`)) return
+    if (!review || !(await confirm({
+      title: 'Xoá đánh giá', message: <>Xoá đánh giá của bạn về <strong>{productName}</strong>?</>, confirmLabel: 'Xoá', tone: 'danger',
+    }))) return
     setSubmitting(true)
     try {
       await apiFetch<void>(`/reviews/${review.id}`, { method: 'DELETE' }, token)

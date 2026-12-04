@@ -10,6 +10,8 @@ export interface VariantOption {
   status: string
   attributes?: unknown
   price?: number
+  comparePrice?: number | null
+  imageUrl?: string | null
 }
 
 /** "Product name (attributes) · SKU" — how a variant is named anywhere staff pick or read one. */

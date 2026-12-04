@@ -12,6 +12,9 @@ import CustomerEditDialog from '../components/CustomerEditDialog'
 import { RecentViews, SearchBox, StatusFilter } from '../components/ListSearch'
 import { matches, useRecentViews, useViewMode } from '../components/listSearchState'
 import { ViewModeToggle } from '../components/ViewModeToggle'
+import { Pager } from '../components/Pager'
+
+const PAGE_SIZE = 20
 
 const STATUS_LABEL: Record<CustomerStatus, string> = {
   active: 'Hoạt động',
@@ -86,6 +89,12 @@ export default function AdminCustomersPage() {
     })
     return list
   }, [customers, query, statusFilter, sortKey, sortDir])
+  // 20 khách mỗi trang; đổi bộ lọc / sắp xếp thì về trang 1.
+  const [page, setPage] = useState(1)
+  useEffect(() => { setPage(1) }, [query, statusFilter, sortKey, sortDir])
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -322,7 +331,7 @@ export default function AdminCustomersPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr><td colSpan={8}>{emptyCustomers}</td></tr>
-              ) : filtered.map((c) => (
+              ) : pageRows.map((c) => (
                 <tr key={c.id} className={selected.has(c.id) ? 'is-selected' : ''}>
                   <td>
                     <input type="checkbox" aria-label={`Chọn ${c.fullName}`} checked={selected.has(c.id)} onChange={() => toggleSelectOne(c.id)} />
@@ -355,7 +364,7 @@ export default function AdminCustomersPage() {
             <div className={a.card}>{emptyCustomers}</div>
           ) : (
             <div className="grid grid-cols-3 gap-space-md">
-              {filtered.map((c) => (
+              {pageRows.map((c) => (
                 <article key={c.id} className={cx(a.card, 'flex flex-col gap-space-sm', selected.has(c.id) && 'ring-2 ring-primary')}>
                   <div className="flex items-start justify-between gap-space-sm">
                     <div className="flex min-w-0 items-start gap-space-xs">
@@ -379,6 +388,12 @@ export default function AdminCustomersPage() {
             </div>
           )}
         </div>
+      )}
+      <Pager page={currentPage} totalPages={totalPages} onChange={setPage} />
+      {filtered.length > PAGE_SIZE && (
+        <p className="mt-1 text-center font-label-md text-label-md text-on-surface-variant">
+          Hiển thị {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} trong {filtered.length} khách hàng · “Chọn tất cả” chọn cả {filtered.length} khách đang lọc
+        </p>
       )}
 
       <p className="mt-space-md font-body-md text-body-md text-on-surface-variant">

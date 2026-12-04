@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Pager } from '../../components/Pager'
 import { a } from '../../adminUi'
 import { Badge, buttonClass } from '../../../components/ui'
 import { ApiError, apiFetch } from '../../../lib/api'
@@ -163,12 +164,9 @@ export default function AdminAuditLogPage() {
         </table>
       </div>
 
+      {p && <Pager page={p.page} totalPages={p.totalPages} onChange={setPage} />}
       {p && p.totalPages > 1 && (
-        <div className="flex items-center justify-end gap-space-sm mt-space-md">
-          <button type="button" className={buttonClass('outline', 'sm')} disabled={page <= 1} onClick={() => setPage(page - 1)}>‹ Trước</button>
-          <span className="font-body-md text-body-md">Trang {p.page} / {p.totalPages}</span>
-          <button type="button" className={buttonClass('outline', 'sm')} disabled={page >= p.totalPages} onClick={() => setPage(page + 1)}>Sau ›</button>
-        </div>
+        <p className="mt-1 text-center font-label-md text-label-md text-on-surface-variant">{p.totalItems} thao tác · trang {p.page}/{p.totalPages}</p>
       )}
     </div>
   )

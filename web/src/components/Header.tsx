@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../state/CartContext'
 import { useTheme } from '../state/useTheme'
 import { useAuth } from '../state/AuthContext'
 import NotificationBell from './NotificationBell'
 import { useFavorites } from '../lib/savedProducts'
-import { cacheCategories, fetchCategories, fetchTopSellers, getCachedCategories, type CatalogCategory } from '../lib/catalog'
+import { cacheCategories, fetchAllProducts, fetchCategories, fetchTopSellers, formatVnd, getCachedCategories, resolveCatalogImageUrl, type CatalogCategory, type CatalogProductSummary } from '../lib/catalog'
 
 const CATEGORY_ICONS: Record<string, string> = {
   'tay-cam': 'sports_esports',
@@ -22,6 +22,10 @@ function shortProductName(name: string) {
   return trimmed.split(' ').slice(0, 4).join(' ').replace(/\s*-\s*$/, '')
 }
 
+/** Bỏ dấu + chữ thường: gõ "dia game" vẫn khớp "Đĩa game". */
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+const CATEGORY_TYPE: Record<string, CatalogProductSummary['productType']> = { 'tay-cam': 'controller', 'dia-game': 'game_disc', 'phu-kien': 'accessory' }
+
 export default function Header() {
   const { totalQuantity } = useCart()
   const favoriteCount = useFavorites().items.length
@@ -32,6 +36,35 @@ export default function Header() {
   const { theme, toggle } = useTheme()
   const [isCategoryOpen, setIsCategoryOpen] = useState(false)
   const [categories, setCategories] = useState<CatalogCategory[]>(() => getCachedCategories().filter((c) => c.parentId === null))
+
+  // Gợi ý khi gõ: tải danh sách sản phẩm một lần khi khách bấm vào ô tìm kiếm.
+  const [allProducts, setAllProducts] = useState<CatalogProductSummary[] | null>(null)
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const [highlight, setHighlight] = useState(-1)
+  const searchBoxRef = useRef<HTMLDivElement>(null)
+  const loadProducts = () => {
+    if (allProducts === null) fetchAllProducts().then(setAllProducts).catch(() => setAllProducts([]))
+  }
+  const suggestions = useMemo(() => {
+    const words = fold(query.trim()).split(/\s+/).filter(Boolean)
+    if (!words.length || !allProducts) return []
+    const type = CATEGORY_TYPE[category]
+    return allProducts
+      .filter((p) => (!type || p.productType === type) && words.every((w) => fold(`${p.name} ${p.brandName ?? ''}`).includes(w)))
+      .sort((x, y) => y.soldCount - x.soldCount)
+      .slice(0, 6)
+  }, [query, allProducts, category])
+  useEffect(() => {
+    if (!suggestOpen) return
+    const onDown = (event: MouseEvent) => { if (!searchBoxRef.current?.contains(event.target as Node)) setSuggestOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [suggestOpen])
+  const openProduct = (product: CatalogProductSummary) => {
+    setSuggestOpen(false)
+    setHighlight(-1)
+    navigate(`/san-pham/${product.id}`)
+  }
 
   const [trending, setTrending] = useState<string[]>([])
   useEffect(() => {
@@ -77,8 +110,12 @@ export default function Header() {
     }
   }
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.SyntheticEvent, allResults = false) => {
     e.preventDefault()
+    setSuggestOpen(false)
+    // Đang chọn một gợi ý bằng phím ↑ ↓ thì Enter mở thẳng sản phẩm đó.
+    if (!allResults && highlight >= 0 && suggestions[highlight]) { openProduct(suggestions[highlight]); return }
+    setHighlight(-1)
     const trimmed = query.trim()
     if (!trimmed && category === 'all') return
 
@@ -164,7 +201,7 @@ export default function Header() {
           </Link>
 
           {/* Search Box */}
-          <div className="order-last md:order-none w-full md:w-auto md:flex-1 flex flex-col justify-center max-w-3xl">
+          <div ref={searchBoxRef} className="relative order-last md:order-none w-full md:w-auto md:flex-1 flex flex-col justify-center max-w-3xl">
             <form onSubmit={handleSearch} className="flex items-center h-11 bg-surface-container-low rounded-lg overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
               <select
                 aria-label="Chọn danh mục"
@@ -182,8 +219,19 @@ export default function Header() {
                 className="flex-1 min-w-0 h-full px-space-md bg-transparent text-on-surface placeholder:text-on-surface-variant font-body-md text-body-md border-0 focus:ring-0 outline-none"
                 placeholder="Tìm kiếm tay cầm DualSense, đĩa game PS5, Astro Bot, Spider-Man 2..."
                 type="text"
+                role="combobox"
+                aria-expanded={suggestOpen && suggestions.length > 0}
+                aria-controls="search-suggestions"
+                aria-autocomplete="list"
+                autoComplete="off"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => { loadProducts(); setSuggestOpen(true) }}
+                onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); setHighlight(-1) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && suggestions.length) { e.preventDefault(); setSuggestOpen(true); setHighlight((h) => (h + 1) % suggestions.length) }
+                  if (e.key === 'ArrowUp' && suggestions.length) { e.preventDefault(); setHighlight((h) => (h <= 0 ? suggestions.length - 1 : h - 1)) }
+                  if (e.key === 'Escape') { setSuggestOpen(false); setHighlight(-1) }
+                }}
               />
               <button
                 aria-label="Tìm kiếm"
@@ -194,6 +242,41 @@ export default function Header() {
                 <span className="hidden sm:inline">Tìm kiếm</span>
               </button>
             </form>
+
+            {/* Gợi ý sản phẩm khi gõ */}
+            {suggestOpen && query.trim() && (
+              <div id="search-suggestions" role="listbox" aria-label="Gợi ý sản phẩm"
+                className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-lg border border-line bg-surface-container-lowest shadow-xl">
+                {allProducts === null ? (
+                  <p className="px-space-md py-space-sm font-body-md text-body-md text-on-surface-variant">Đang tìm…</p>
+                ) : suggestions.length === 0 ? (
+                  <p className="px-space-md py-space-sm font-body-md text-body-md text-on-surface-variant">Không có sản phẩm khớp “{query.trim()}”. Bấm Tìm kiếm để xem gợi ý khác.</p>
+                ) : suggestions.map((product, index) => (
+                  <button key={product.id} type="button" role="option" aria-selected={index === highlight}
+                    onMouseEnter={() => setHighlight(index)} onClick={() => openProduct(product)}
+                    className={`flex w-full cursor-pointer items-center gap-space-sm px-space-md py-2 text-left ${index === highlight ? 'bg-surface-container' : 'hover:bg-surface-container-low'}`}>
+                    {product.imageUrls?.[0]
+                      ? <img src={resolveCatalogImageUrl(product.imageUrls[0])} alt="" loading="lazy" className="h-10 w-10 flex-shrink-0 rounded-md bg-surface-container-low object-cover" />
+                      : <span className="h-10 w-10 flex-shrink-0 rounded-md bg-surface-container-high" />}
+                    <span className="min-w-0 flex-1 truncate font-body-md text-body-md text-on-surface">{product.name}</span>
+                    {product.price != null && (
+                      <span className="flex flex-col items-end whitespace-nowrap">
+                        <span className="font-title-md text-title-md text-primary">{formatVnd(product.price)}</span>
+                        {product.comparePrice != null && product.comparePrice > product.price && (
+                          <s className="font-label-sm text-label-sm text-on-surface-variant">{formatVnd(product.comparePrice)}</s>
+                        )}
+                      </span>
+                    )}
+                  </button>
+                ))}
+                {allProducts !== null && suggestions.length > 0 && (
+                  <button type="button" onClick={(e) => handleSearch(e, true)}
+                    className="flex w-full cursor-pointer items-center gap-1 border-t border-line px-space-md py-2 text-left font-label-md text-label-md text-primary hover:bg-surface-container-low">
+                    <span className="material-symbols-outlined text-base" aria-hidden="true">search</span>Xem tất cả kết quả cho “{query.trim()}”
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Trending Keywords — the best-selling products right now (GET /api/products/top-sellers) */}
             {trending.length > 0 && (

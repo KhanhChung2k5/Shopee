@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { apiFetch } from '../../lib/api'
 import type { PanelCommon, ProgramLink, PromotionProgram, Voucher, VoucherStatus } from './types'
 import { NEW, dateTime, errorMessage, money, phaseOf, stopTime, toIso, toLocalInput, voucherStatus, voucherValue } from './types'
-import { buttonClass, cx } from '../../components/ui'
-import { fetchAllProducts, typeLabel, type CatalogProductSummary, type ProductType } from '../../lib/catalog'
+import { buttonClass } from '../../components/ui'
+import { fetchAllProducts, type CatalogProductSummary } from '../../lib/catalog'
 import { audienceLabel } from '../../lib/loyalty'
 import { statusPillClass } from '../adminUi'
 import { useDialog } from '../../state/DialogContext'
 import { DataTable, DetailCard, FormError, FormSection, Hint, MasterDetail } from './MasterDetail'
-
-const PRODUCT_TYPES: ProductType[] = ['game_disc', 'controller', 'accessory']
+import { ProductScopePicker } from './ProductScopePicker'
 
 interface VoucherFormState {
   promotionProgramId: string
@@ -105,23 +104,9 @@ export function VoucherForm({ token, programs, voucher, defaultProgramId, parent
   // Hàng đang bán; null = đang tải, loadFailed = không tải được.
   const [loadFailed, setLoadFailed] = useState(false)
   const [products, setProducts] = useState<CatalogProductSummary[] | null>(null)
-  const [productQuery, setProductQuery] = useState('')
   useEffect(() => {
     fetchAllProducts().then(setProducts).catch(() => setLoadFailed(true))
   }, [])
-  const productName = useMemo(() => new Map(products?.map((p) => [p.id, p.name])), [products])
-  const productMatches = useMemo(() => {
-    const term = productQuery.trim().toLocaleLowerCase('vi')
-    return (products ?? []).filter((p) => !term || p.name.toLocaleLowerCase('vi').includes(term)).slice(0, 50)
-  }, [products, productQuery])
-  // Danh sách theo lựa chọn đang có trên form (cùng quy tắc với lúc đặt hàng: đúng loại HOẶC đúng sản phẩm).
-  const everyProduct = form.targetProductTypes.length === 0 && form.targetProductIds.length === 0
-  const covered = products?.filter((p) => everyProduct || form.targetProductTypes.includes(p.productType) || form.targetProductIds.includes(p.id))
-  const unknownProduct = products ? 'Sản phẩm đã ẩn' : 'Sản phẩm'
-  const toggleProduct = (id: string) => setForm((f) => ({
-    ...f,
-    targetProductIds: f.targetProductIds.includes(id) ? f.targetProductIds.filter((x) => x !== id) : [...f.targetProductIds, id],
-  }))
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -249,71 +234,9 @@ export function VoucherForm({ token, programs, voucher, defaultProgramId, parent
             </p>
           )}
         </FormSection>
-        <FormSection title="Phạm vi sản phẩm" hint="Không chọn gì = áp dụng mọi sản phẩm. Chọn loại và/hoặc sản phẩm cụ thể để giới hạn.">
-          <div className="flex flex-wrap gap-space-xs sm:col-span-2">
-            {PRODUCT_TYPES.map((type) => {
-              const on = form.targetProductTypes.includes(type)
-              return (
-                <button key={type} type="button" aria-pressed={on} disabled={termsLocked}
-                  className={buttonClass(on ? 'primary' : 'outline', 'sm')}
-                  onClick={() => set({ targetProductTypes: on ? form.targetProductTypes.filter((t) => t !== type) : [...form.targetProductTypes, type] })}>
-                  {typeLabel[type]}
-                </button>
-              )
-            })}
-          </div>
-          <div className="sm:col-span-2">
-            {form.targetProductIds.length > 0 && (
-              <div className="mb-space-xs flex flex-wrap gap-1.5">
-                {form.targetProductIds.map((id) => (
-                  <span key={id} className="inline-flex items-center gap-1 rounded-full bg-primary-fixed px-2.5 py-0.5 font-label-md text-label-md text-on-primary-fixed">
-                    {productName.get(id) ?? unknownProduct}
-                    {!termsLocked && (
-                      <button type="button" aria-label={'Bỏ ' + (productName.get(id) ?? 'sản phẩm')} className="cursor-pointer" onClick={() => toggleProduct(id)}>
-                        <span className="material-symbols-outlined !text-sm">close</span>
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-            )}
-            {!termsLocked && (
-              <>
-                <input type="search" placeholder="Tìm sản phẩm cụ thể theo tên…" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} />
-                {productQuery.trim() !== '' && (
-                  <div className="mt-1 max-h-48 divide-y divide-line overflow-y-auto rounded-lg border border-line">
-                    {productMatches.length === 0 && <p className="px-space-sm py-2 text-on-surface-variant">{products ? 'Không có sản phẩm phù hợp.' : loadFailed ? 'Không tải được danh sách sản phẩm.' : 'Đang tải sản phẩm…'}</p>}
-                    {productMatches.map((p) => (
-                      <label key={p.id} className={cx('!flex-row cursor-pointer items-center gap-space-xs px-space-sm py-1.5 hover:bg-surface-container-low')}>
-                        <input type="checkbox" checked={form.targetProductIds.includes(p.id)} onChange={() => toggleProduct(p.id)} />
-                        <span className="flex-1 text-on-surface">{p.name}</span>
-                        <span className="font-label-sm text-label-sm text-on-surface-variant">{typeLabel[p.productType]}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-          <div className="sm:col-span-2">
-            <p className="mb-1 font-label-md text-label-md font-semibold text-on-surface">
-              {everyProduct ? 'Đang áp dụng cho mọi sản phẩm' : 'Sản phẩm được áp dụng'}{covered && ` (${covered.length} đang bán)`}
-            </p>
-            {!covered ? (
-              <p className="font-label-md text-label-md text-on-surface-variant">{loadFailed ? 'Không tải được danh sách sản phẩm.' : 'Đang tải sản phẩm…'}</p>
-            ) : covered.length === 0 ? (
-              <p className="font-label-md text-label-md text-on-surface-variant">Không có sản phẩm nào đang bán trong phạm vi này.</p>
-            ) : (
-              <ul tabIndex={0} aria-label="Sản phẩm được áp dụng" className="max-h-48 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-surface-container-lowest">
-                {covered.map((p) => (
-                  <li key={p.id} className="flex items-center gap-space-sm px-space-sm py-1.5 font-body-md text-body-md text-on-surface">
-                    <span className="min-w-0 flex-1">{p.name}</span>
-                    <span className="whitespace-nowrap font-label-sm text-label-sm text-on-surface-variant">{typeLabel[p.productType]}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+        <FormSection title="Phạm vi sản phẩm" hint="Không chọn gì = áp dụng mọi sản phẩm. Lọc theo loại hoặc tìm theo tên, rồi tick sản phẩm; tick “Cả loại” để gồm cả sản phẩm thêm sau này.">
+          <ProductScopePicker products={products} loadFailed={loadFailed} types={form.targetProductTypes} ids={form.targetProductIds}
+            disabled={termsLocked} onChange={({ types, ids }) => set({ targetProductTypes: types, targetProductIds: ids })} />
         </FormSection>
         <FormSection title="Mức giảm">
           <label>Kiểu giảm

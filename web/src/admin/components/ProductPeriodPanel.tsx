@@ -124,6 +124,10 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
   const peak = Math.max(1, ...rows.flatMap((row) => row.cells.filter((_, i) => !isBlank(i)).map((cell) => cell.revenue)))
   const hasRunning = columns.some((column) => column.note === 'Đang chạy')
   const sortLabel = sortIndex < 0 ? 'TC' : columns[sortIndex].label
+  // Đang xem riêng một cột: các cột thời gian khác bị làm mờ (rê chuột vào ô vẫn đọc được). Bấm lại cột đó để bỏ.
+  const focused = sortIndex >= 0
+  const dimmed = (i: number) => focused && i !== sortIndex
+  const pickColumn = (key: string) => setSortKey((current) => (current === key ? 'TC' : key))
 
   const changeMode = (next: Mode) => { setMode(next); setOpenQuarter(null) }
 
@@ -132,7 +136,7 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
       <div className="mb-space-md">
         <h2 className="font-headline-md text-headline-md text-on-surface">Doanh thu theo sản phẩm</h2>
         <p className="mt-0.5 font-body-sm text-body-sm text-on-surface-variant">
-          Thanh càng dài thì doanh thu càng cao. Bấm tên cột để xếp hạng theo cột đó; bấm TC để xếp theo tổng cộng của các cột đang xem. Đang xếp theo <strong>{sortLabel}</strong>. Phần này không theo bộ lọc ngày ở đầu trang.
+          Thanh càng dài thì doanh thu càng cao. Bấm tên cột để xếp hạng và làm nổi bật cột đó (các cột khác mờ đi, bấm lại để bỏ); bấm TC để xếp theo tổng cộng của các cột đang xem. Đang xếp theo <strong>{sortLabel}</strong>. Phần này không theo bộ lọc ngày ở đầu trang.
         </p>
       </div>
 
@@ -174,9 +178,10 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
                 <th scope="col" className="text-left md:sticky md:left-0 md:z-[1]">{mode === 'year' ? 'Sản phẩm' : openQuarter !== null ? `Q${openQuarter}/${year}` : year}</th>
                 {columns.map((column, i) => (
                   <th key={column.key} scope="col" aria-sort={i === sortIndex ? 'descending' : undefined}
-                    className={cx('min-w-24 border-l border-line text-left align-top', i === sortIndex && '!bg-primary-fixed/60')}>
+                    className={cx('min-w-24 border-l border-line text-left align-top transition-opacity', i === sortIndex && '!bg-primary-fixed/60', dimmed(i) && 'opacity-60')}>
                     {canSort(column)
-                      ? <SortButton label={column.label} active={i === sortIndex} onClick={() => setSortKey(column.key)} />
+                      ? <SortButton label={column.label} active={i === sortIndex} onClick={() => pickColumn(column.key)}
+                          title={i === sortIndex ? `Bỏ chọn ${column.label}, về xếp theo TC` : undefined} />
                       : column.label}
                     {column.note && (
                       <span className="block text-[11px] font-normal leading-4 text-on-surface-variant">
@@ -213,13 +218,13 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
                       <td key={columns[i].key} className={cx('border-l', isBlank(i) && 'bg-surface-container-low/60', i === sortIndex && 'bg-primary-fixed/20')}
                         title={isBlank(i) ? undefined : `${row.name} · ${columns[i].label} · ${formatVnd(Math.round(cell.revenue))} · ${cell.units} sản phẩm`}>
                         {!isBlank(i) && (
-                          <>
+                          <span className={cx('block transition-[filter,opacity] duration-200', dimmed(i) && 'opacity-40 blur-[2px] hover:opacity-100 hover:blur-none')}>
                             <span className={cx('block text-[12px] leading-4 tabular-nums', cell.revenue === 0 && 'text-on-surface-variant')}>
                               {cell.revenue < 0 ? '-' : ''}{axisMoney(cell.revenue)}
                             </span>
                             <span className={`mt-1 block h-2.5 rounded-r ${color}`}
                               style={{ width: cell.revenue > 0 ? `max(2px, ${(cell.revenue / peak) * 100}%)` : 0 }} />
-                          </>
+                          </span>
                         )}
                       </td>
                     ))}
@@ -233,7 +238,7 @@ export function ProductPeriodPanel({ months }: { months: ProductMonthInput[] }) 
       )}
       {mode === 'quarter' && openQuarter === null && (
         <p className="px-1 pt-2 font-body-sm text-body-sm text-on-surface-variant">
-          Bấm “Xem tháng” để xem từng tháng của quý.{hasRunning && ' Quý đang chạy hiện doanh thu tính đến hôm nay và tăng dần đến hết quý.'}
+          Bấm tên quý để xem riêng quý đó (các quý khác mờ đi), bấm “Xem tháng” để xem từng tháng của quý.{hasRunning && ' Quý đang chạy hiện doanh thu tính đến hôm nay và tăng dần đến hết quý.'}
         </p>
       )}
     </section>

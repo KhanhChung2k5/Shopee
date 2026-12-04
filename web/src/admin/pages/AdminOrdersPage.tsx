@@ -3,7 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, apiFetch } from '../../lib/api'
 import { formatVnd } from '../../lib/catalog'
 import { useAuth } from '../../state/AuthContext'
-import { a, chipClass, statusPillClass, pageButtonClass } from '../adminUi'
+import { a, chipClass, statusPillClass } from '../adminUi'
+import { Pager } from '../components/Pager'
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, awaitsTransfer, isStaleOrder, orderAgeDays, orderCode, paymentShort, type OrderStatus, type StaffOrderSummary } from '../orders'
 import OrderDetailPanel from '../components/OrderDetailPanel'
 import { RecentViews, SearchBox } from '../components/ListSearch'
@@ -122,7 +123,7 @@ export default function AdminOrdersPage() {
   const viewedPush = viewed.push
   useEffect(() => {
     const order = selectedId ? orders?.find((o) => o.id === selectedId) : undefined
-    if (order) viewedPush(order.id, `#${orderCode(order.id)} · ${order.customer?.fullName ?? 'Khách'}`)
+    if (order) viewedPush(order.id, `${orderCode(order.id)} · ${order.customer?.fullName ?? 'Khách'}`)
   }, [selectedId, orders, viewedPush])
 
   // Keep the open order on the visible page and in view (e.g. after ↑/↓ crosses a page boundary).
@@ -241,15 +242,7 @@ export default function AdminOrdersPage() {
           </table>
         </div>
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-1.5 mt-space-lg flex-wrap">
-            <button className={pageButtonClass(false)} disabled={page === 1} onClick={() => setCurrentPage(page - 1)}>&lt;</button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button key={p} className={pageButtonClass(page === p)} onClick={() => setCurrentPage(p)}>{p}</button>
-            ))}
-            <button className={pageButtonClass(false)} disabled={page === totalPages} onClick={() => setCurrentPage(page + 1)}>&gt;</button>
-          </div>
-        )}
+        <Pager page={page} totalPages={totalPages} onChange={setCurrentPage} />
       </div>
 
       {panelOpen && (
