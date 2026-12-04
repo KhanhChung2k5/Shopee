@@ -63,11 +63,11 @@ export default function FlashSale() {
 
   return (
     <section id="flash-sale" className="rounded-xl overflow-hidden shadow-lg bg-surface-container-lowest scroll-mt-44">
-      <div className="bg-gradient-to-r from-primary via-primary-container to-primary p-space-lg text-on-primary flex flex-wrap items-center justify-between gap-space-md">
+      <div className="bg-primary text-on-primary dark:bg-primary-fixed dark:text-on-primary-fixed p-space-lg flex flex-wrap items-center justify-between gap-space-md">
         <div className="flex items-center gap-space-md">
           <div className="flex items-center gap-space-xs">
             <span
-              className="material-symbols-outlined text-3xl animate-bounce"
+              className="material-symbols-outlined text-3xl"
               style={{ fontVariationSettings: "'FILL' 1" }}
             >
               bolt
@@ -124,7 +124,7 @@ export default function FlashSale() {
                         </div>
                       )}
                       {discount != null && (
-                        <span className="absolute top-2 right-2 bg-primary text-on-primary font-label-sm text-label-sm font-bold px-1.5 py-0.5 rounded">
+                        <span className="absolute top-2 right-2 bg-sale text-on-sale font-label-sm text-label-sm font-bold px-1.5 py-0.5 rounded">
                           -{discount}%
                         </span>
                       )}
@@ -142,7 +142,7 @@ export default function FlashSale() {
                     </Link>
                     <div className="space-y-1 pt-1">
                       <div className="flex items-baseline gap-space-xs">
-                        <span className="font-price-lg text-price-lg text-primary">
+                        <span className="font-price-lg text-price-lg text-sale">
                           ₫{prod.flashPrice.toLocaleString('vi-VN')}
                         </span>
                         {discount != null && (
@@ -153,11 +153,11 @@ export default function FlashSale() {
                       </div>
                       <div className="space-y-0.5">
                         <div className="w-full bg-surface-container-highest rounded-full h-2.5 overflow-hidden">
-                          <div className="bg-primary h-full rounded-full" style={{ width: `${soldPercent}%` }}></div>
+                          <div className="bg-sale h-full rounded-full" style={{ width: `${soldPercent}%` }}></div>
                         </div>
                         <div className="flex justify-between font-label-sm text-label-sm text-on-surface-variant">
                           <span>Đã bán {prod.soldQty}/{prod.limitQty}</span>
-                          <span className="text-primary font-bold">
+                          <span className="text-sale font-bold">
                             {remaining === 0 ? 'Đã hết suất' : `Còn ${remaining} suất`}
                           </span>
                         </div>

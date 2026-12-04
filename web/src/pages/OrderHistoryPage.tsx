@@ -143,7 +143,7 @@ function OrderHistoryContent({ token }: { token: string }) {
                 <Metric label="Ngày đặt" value={formatOrderDate(order.createdAt)} />
                 <Metric label="Sản phẩm" value={`${order.itemCount} mặt hàng`} />
                 <Metric label="Vận chuyển" value={SHIPMENT_LABEL[order.shipmentStatus] ?? order.shipmentStatus} />
-                <Metric label="Tổng thanh toán" value={<span className="font-price-md text-price-md text-primary">{formatVnd(Number(order.totalAmount))}</span>} />
+                <Metric label="Tổng thanh toán" value={<span className="font-price-md text-price-md text-sale">{formatVnd(Number(order.totalAmount))}</span>} />
               </dl>
 
               <footer className="flex flex-wrap items-center justify-between gap-space-sm px-space-lg py-space-sm bg-surface-container-low">

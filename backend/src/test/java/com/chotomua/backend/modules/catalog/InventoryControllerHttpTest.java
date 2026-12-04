@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.chotomua.backend.modules.catalog.dto.StockResponse;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +38,7 @@ class InventoryControllerHttpTest {
         InventoryStock updated = new InventoryStock(variant, warehouse);
         updated.setQuantity(7);
         updated.setReservedQuantity(2);
-        when(inventoryStockService.exportFromWarehouse(variantId, warehouseId, 3)).thenReturn(updated);
+        when(inventoryStockService.exportFromWarehouse(variantId, warehouseId, 3)).thenReturn(StockResponse.from(updated));
 
         mvc.perform(post("/api/catalog/inventory/exports")
                         .contentType(MediaType.APPLICATION_JSON)

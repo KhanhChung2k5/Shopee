@@ -190,9 +190,9 @@ function TimelineRange({ from, to, onRange }: {
   const lastActive = MONTHS.reduce((found, _, month) => (active(month) ? month : found), -1)
 
   return (
-    <div className="rounded-2xl border border-[#d5e6f6] bg-white px-4 py-3 text-slate-600 shadow-sm">
+    <div className="rounded-2xl border border-[#dde6eb] bg-white px-4 py-3 text-slate-600 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="material-symbols-outlined text-[20px] text-[#3B9EFF]" aria-hidden>calendar_month</span>
+        <span className="material-symbols-outlined text-[20px] text-[#1f6477]" aria-hidden>calendar_month</span>
         <select
           aria-label="Độ chi tiết thời gian"
           value={grain}
@@ -248,7 +248,7 @@ function TimelineRange({ from, to, onRange }: {
                   type="button"
                   aria-pressed={on}
                   aria-label={`${label} ${year}`}
-                  className="relative h-8 w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B9EFF]"
+                  className="relative h-8 w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6477]"
                   onPointerDown={(event) => {
                     if ((event.target as Element).closest('[data-edge]')) return
                     fromPointer.current = true
@@ -272,7 +272,7 @@ function TimelineRange({ from, to, onRange }: {
                   }}
                 >
                   <span className="pointer-events-none block pb-1 text-center text-[11px] leading-none text-slate-400 sm:text-[12px]">{label}</span>
-                  <span className={`block h-[18px] rounded-[3px] ${on ? 'bg-[#3B9EFF]' : 'bg-[#e7eef6]'}`} />
+                  <span className={`block h-[18px] rounded-[3px] ${on ? 'bg-[#1f6477]' : 'bg-[#dfe8ed]'}`} />
                 </button>
                 {showStart && (
                   <button
@@ -282,7 +282,7 @@ function TimelineRange({ from, to, onRange }: {
                     className="absolute bottom-0 left-0 z-20 flex h-6 w-6 -translate-x-1/2 cursor-ew-resize items-center justify-center border-0 bg-transparent p-0"
                     onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); beginEdge('start') }}
                   >
-                    <span className="h-3.5 w-3.5 rounded-full bg-[#3a3f46]" />
+                    <span className="h-3.5 w-3.5 rounded-full bg-[#22343d]" />
                   </button>
                 )}
                 {showEnd && (
@@ -293,7 +293,7 @@ function TimelineRange({ from, to, onRange }: {
                     className="absolute bottom-0 right-0 z-20 flex h-6 w-6 translate-x-1/2 cursor-ew-resize items-center justify-center border-0 bg-transparent p-0"
                     onPointerDown={(event) => { event.stopPropagation(); event.preventDefault(); beginEdge('end') }}
                   >
-                    <span className="h-3.5 w-3.5 rounded-full bg-[#3a3f46]" />
+                    <span className="h-3.5 w-3.5 rounded-full bg-[#22343d]" />
                   </button>
                 )}
               </div>

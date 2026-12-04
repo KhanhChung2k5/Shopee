@@ -1,5 +1,6 @@
 package com.chotomua.backend.modules.order;
 
+import com.chotomua.backend.modules.order.dto.ReceiveReturnRequest;
 import com.chotomua.backend.modules.order.dto.RefundBankAccountRequest;
 import com.chotomua.backend.modules.order.dto.RefundDecisionRequest;
 import com.chotomua.backend.modules.order.dto.RefundResponse;
@@ -73,9 +74,6 @@ public class RefundController {
     @PatchMapping("/{id}/received")
     public RefundResponse received(Authentication auth, @PathVariable UUID id, @RequestBody ReceiveReturnRequest request) {
         return service.receiveReturn(userId(auth), id, request.restock(), request.warehouseId());
-    }
-
-    public record ReceiveReturnRequest(boolean restock, UUID warehouseId) {
     }
 
     private static UUID userId(Authentication auth) {

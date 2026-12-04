@@ -141,15 +141,15 @@ export default function AdminLayout() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-surface text-on-surface md:flex-row">
-      <aside className="md:h-full md:w-60 flex-shrink-0 flex flex-col items-stretch gap-space-xs md:gap-0 bg-[#14161a] text-[#e4e6eb] px-space-md py-space-sm md:py-space-lg">
+      <aside className="md:h-full md:w-60 flex-shrink-0 flex flex-col items-stretch gap-space-xs md:gap-0 bg-[#172a33] text-[#e3edf1] px-space-md py-space-sm md:py-space-lg">
         <div className="font-headline-md text-headline-md text-white md:mb-space-xl md:px-space-sm whitespace-nowrap">
-          Chợ Tốt <span className="text-[#ffb4a2]">Mua</span>
-          <span className="hidden md:block font-label-md text-label-md text-[#9aa0ac] font-medium">Trang quản trị</span>
+          Chợ Tốt <span className="text-[#8fc9d8]">Mua</span>
+          <span className="hidden md:block font-label-md text-label-md text-[#9fb2bc] font-medium">Trang quản trị</span>
         </div>
         <nav ref={navRef} className="flex md:flex-col md:flex-1 gap-0.5 md:gap-0 overflow-x-auto md:overflow-y-auto" aria-label="Điều hướng quản trị">
           {visibleGroups.map((group, gi) => (
             <div className="flex flex-shrink-0 md:flex-col gap-0.5 md:mb-space-md" key={group.title ?? `g${gi}`}>
-              {group.title && <div className="hidden md:block px-space-sm pt-1.5 pb-0.5 font-label-sm text-label-sm uppercase tracking-wider text-[#6b7280]">{group.title}</div>}
+              {group.title && <div className="hidden md:block px-space-sm pt-1.5 pb-0.5 font-label-sm text-label-sm uppercase tracking-wider text-[#8fa3ae]">{group.title}</div>}
               {group.items.map((item) => (
                 <NavLink
                   key={item.to}
@@ -157,7 +157,7 @@ export default function AdminLayout() {
                   end={item.end}
                   title={item.label}
                   className={({ isActive }) => `flex items-center gap-2.5 px-space-sm py-2.5 rounded-lg font-title-md text-title-md transition-colors whitespace-nowrap ${
-                    isActive ? 'bg-primary text-on-primary' : 'text-[#b8bcc4] hover:bg-[#1f2126] hover:text-white'
+                    isActive ? 'bg-primary text-on-primary' : 'text-[#bccad2] hover:bg-[#213944] hover:text-white'
                   }`}
                 >
                   <svg className="flex-shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -171,16 +171,16 @@ export default function AdminLayout() {
             </div>
           ))}
         </nav>
-        <div className="hidden md:flex items-center gap-2.5 mt-space-lg pt-space-md px-space-xs border-t border-[#262930]">
+        <div className="hidden md:flex items-center gap-2.5 mt-space-lg pt-space-md px-space-xs border-t border-[#2b434e]">
           <div className="w-8 h-8 flex-shrink-0 rounded-full bg-primary text-on-primary flex items-center justify-center font-title-md text-title-md" aria-hidden="true">
             {(user?.fullName ?? '?').charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
             <div className="font-title-md text-title-md text-white truncate">{user?.fullName ?? 'Chưa đăng nhập'}</div>
-            <div className="font-label-md text-label-md text-[#9aa0ac]">{department ? DEPARTMENT_LABEL[department] : '—'}</div>
+            <div className="font-label-md text-label-md text-[#9fb2bc]">{department ? DEPARTMENT_LABEL[department] : '—'}</div>
           </div>
         </div>
-        <Link className="hidden md:flex items-center gap-1 px-space-sm py-2.5 font-label-md text-label-md text-[#9aa0ac] hover:text-white" to="/">
+        <Link className="hidden md:flex items-center gap-1 px-space-sm py-2.5 font-label-md text-label-md text-[#9fb2bc] hover:text-white" to="/">
           <span className="material-symbols-outlined text-base">arrow_back</span> Về trang khách hàng
         </Link>
       </aside>

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
 /**
  * "Tiếp tục mua sắm" takes the shopper back to the product list they last left (home, a category page with its
@@ -17,6 +17,8 @@ interface Trail {
   productId?: string
   productTop?: number
   productViewportTop?: number
+  /** id of the page section (flash sale, suggestions…) the product was clicked in, to tell apart repeated cards. */
+  productSection?: string
 }
 
 export interface RestoreState {
@@ -24,6 +26,7 @@ export interface RestoreState {
   restoreProductId?: string
   restoreProductTop?: number
   restoreProductViewportTop?: number
+  restoreProductSection?: string
 }
 
 export function readTrail(): Trail | null {
@@ -77,6 +80,7 @@ export function useShoppingTrail() {
         productId: hit.id,
         productTop: rect.top + window.scrollY,
         productViewportTop: rect.top,
+        productSection: hit.element.closest('section[id]')?.id || undefined,
       }
       writeTrail(trail)
     }
@@ -106,8 +110,8 @@ function productElements(productId: string): HTMLElement[] {
 function highlight(element: HTMLElement) {
   element.animate?.(
     [
-      { boxShadow: '0 0 0 3px var(--color-primary, #F0562E)', offset: 0 },
-      { boxShadow: '0 0 0 3px var(--color-primary, #F0562E)', offset: 0.6 },
+      { boxShadow: '0 0 0 3px var(--color-primary, #1f6477)', offset: 0 },
+      { boxShadow: '0 0 0 3px var(--color-primary, #1f6477)', offset: 0.6 },
       { boxShadow: '0 0 0 3px transparent' },
     ],
     { duration: 1800, easing: 'ease-out' },
@@ -146,27 +150,30 @@ function pinWhileLayoutSettles(element: HTMLElement, viewportTop: number) {
  */
 export function useRestoreScroll() {
   const location = useLocation()
+  const navigationType = useNavigationType()
   const state = (location.state as RestoreState | null) ?? {}
-  const { restoreScrollY, restoreProductId, restoreProductTop, restoreProductViewportTop } = state
+  const { restoreScrollY, restoreProductId, restoreProductTop, restoreProductViewportTop, restoreProductSection } = state
 
   useEffect(() => {
+    // Going back/forward in history restores where this entry was last scrolled to (useScrollMemory) instead.
+    if (navigationType === 'POP') return
     if (typeof restoreScrollY !== 'number' && !restoreProductId) return
     let tries = 0
     const timer = window.setInterval(() => {
       tries += 1
       if (restoreProductId) {
-        const candidates = productElements(restoreProductId)
+        // Cards for the same product can sit in several sections and load at different times: when we know which
+        // section it was clicked in, wait for that one instead of jumping to whichever copy appears first.
+        const section = restoreProductSection ? document.getElementById(restoreProductSection) : null
+        const all = productElements(restoreProductId)
+        const candidates = restoreProductSection ? all.filter((element) => section?.contains(element)) : all
         if (candidates.length > 0) {
           // The same product can sit in several sections (flash sale, suggestions…): take the one it was clicked in.
           const pageTop = (element: HTMLElement) => element.getBoundingClientRect().top + window.scrollY
           const element = candidates.reduce((best, current) =>
             Math.abs(pageTop(current) - (restoreProductTop ?? 0)) < Math.abs(pageTop(best) - (restoreProductTop ?? 0)) ? current : best)
-          // Same spot on screen as when it was clicked, but never tucked under the fixed header.
-          const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
-          const viewportTop = Math.min(
-            Math.max(restoreProductViewportTop ?? window.innerHeight / 3, headerBottom + 16),
-            Math.max(headerBottom + 16, window.innerHeight - element.offsetHeight - 16),
-          )
+          // Exactly the same spot on screen as when it was clicked.
+          const viewportTop = restoreProductViewportTop ?? window.innerHeight / 3
           window.clearInterval(timer)
           window.scrollTo({ top: Math.max(0, pageTop(element) - viewportTop) })
           highlight(element)
@@ -183,7 +190,7 @@ export function useRestoreScroll() {
       }
     }, 100)
     return () => window.clearInterval(timer)
-  }, [location.key, restoreScrollY, restoreProductId, restoreProductTop, restoreProductViewportTop])
+  }, [location.key, navigationType, restoreScrollY, restoreProductId, restoreProductTop, restoreProductViewportTop, restoreProductSection])
 }
 
 /** Returns a handler that goes back to the last product list and product (or home if there is none). */
@@ -197,7 +204,116 @@ export function useContinueShopping() {
       restoreProductId: trail.productId,
       restoreProductTop: trail.productTop,
       restoreProductViewportTop: trail.productViewportTop,
+      restoreProductSection: trail.productSection,
     }
     navigate(trail.url, { state })
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Scroll memory for every customer page. A navigation forward opens the new page at the top; going back (the
+ * browser's back button or a "Quay lại" button) returns to the exact scroll position the page had when it was left,
+ * whether that was the home page, a category, a search or the cart.
+ * ------------------------------------------------------------------------------------------------------------- */
+const SCROLL_PREFIX = 'ctm:scroll:'
+let currentUrl: string | null = null
+let previousUrl: string | null = null
+let seenKey: string | null = null
+
+function readScroll(key: string): number | null {
+  try {
+    const raw = sessionStorage.getItem(SCROLL_PREFIX + key)
+    const value = raw === null ? NaN : Number(raw)
+    return Number.isFinite(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+function writeScroll(key: string, y: number) {
+  try { sessionStorage.setItem(SCROLL_PREFIX + key, String(Math.round(y))) } catch { /* storage blocked */ }
+}
+
+/** Mounted once in the customer shell. */
+export function useScrollMemory() {
+  const location = useLocation()
+  const navigationType = useNavigationType()
+  const state = (location.state as RestoreState | null) ?? {}
+  const hasRestoreState = typeof state.restoreScrollY === 'number' || !!state.restoreProductId
+
+  // Remember where this history entry is scrolled to. The last value comes from scroll events (not read at cleanup
+  // time, when the next page may already have clamped the scroll position).
+  useEffect(() => {
+    const key = location.key
+    let last = window.scrollY
+    let frame = 0
+    const onScroll = () => {
+      last = window.scrollY
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => writeScroll(key, last))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+      writeScroll(key, last)
+    }
+  }, [location.key])
+
+  // Forward navigation to another page starts at the top; back/forward restores the remembered position.
+  useEffect(() => {
+    const url = location.pathname + location.search
+    const pathChanged = currentUrl === null || currentUrl.split('?')[0] !== location.pathname
+    if (seenKey !== location.key) {
+      previousUrl = currentUrl
+      currentUrl = url
+      seenKey = location.key
+    }
+    if (navigationType !== 'POP' && hasRestoreState) return
+    if (location.hash) return
+
+    if (navigationType === 'POP') {
+      const target = readScroll(location.key)
+      if (target === null) return
+      let tries = 0
+      let settled = 0
+      const stop = () => {
+        window.clearInterval(timer)
+        for (const type of ['wheel', 'touchstart', 'keydown', 'mousedown'] as const) window.removeEventListener(type, stop)
+      }
+      const timer = window.setInterval(() => {
+        tries += 1
+        const reachable = document.documentElement.scrollHeight - window.innerHeight >= target - 1
+        if (reachable) {
+          if (Math.abs(window.scrollY - target) > 2) window.scrollTo({ top: target })
+          // Images and sections above may still be loading: keep the position for a moment, then let go.
+          if (++settled > 12) stop()
+        } else if (tries > 50) {
+          window.scrollTo({ top: target })
+          stop()
+        }
+      }, 100)
+      for (const type of ['wheel', 'touchstart', 'keydown', 'mousedown'] as const) window.addEventListener(type, stop, { passive: true })
+      return stop
+    }
+    // A new page (not just new filters/page number on the same list) opens at the top.
+    if (pathChanged) window.scrollTo({ top: 0 })
+  }, [location.key, location.pathname, location.search, location.hash, navigationType, hasRestoreState])
+}
+
+/**
+ * "Quay lại": returns to the page the buyer came from at the scroll position they left it. If they came from a
+ * product list, that is the list-and-product restore of "Tiếp tục mua sắm" (it survives lists that load late);
+ * otherwise it is a plain history step back. With no history inside the shop (opened from a link) it goes home.
+ */
+export function useGoBack() {
+  const navigate = useNavigate()
+  const continueShopping = useContinueShopping()
+  return () => {
+    const trail = readTrail()
+    if (trail && previousUrl === trail.url) { continueShopping(); return }
+    const index = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (index > 0) { navigate(-1); return }
+    continueShopping()
   }
 }

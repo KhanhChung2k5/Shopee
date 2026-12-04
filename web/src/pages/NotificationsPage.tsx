@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { Alert, Badge, Card, EmptyState, Loading, Page, PageHeader, buttonClass, cx } from '../components/ui'
+import { Alert, Badge, Button, Card, Chip, EmptyState, Loading, Page, PageHeader, buttonClass, cx } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { fetchNotifications, markNotificationRead, timeVi, type AppNotification } from '../lib/crm'
 import { useAuth } from '../state/AuthContext'
@@ -10,6 +10,8 @@ export default function NotificationsPage() {
   const { token, isAuthenticated, isReady } = useAuth()
   const [items, setItems] = useState<AppNotification[] | null>(null)
   const [error, setError] = useState('')
+  const [filter, setFilter] = useState<'all' | 'unread' | 'offer' | 'survey'>('all')
+  const [markingAll, setMarkingAll] = useState(false)
 
   useEffect(() => {
     if (!token) return
@@ -32,6 +34,21 @@ export default function NotificationsPage() {
 
   const needsAttention = (n: AppNotification) => n.status !== 'read' && !n.surveyAnswered && !n.surveyClosed
   const unread = items?.filter(needsAttention).length ?? 0
+  const isSurveyItem = (n: AppNotification) => n.referenceType === 'survey' && !!n.referenceId
+  const shown = items?.filter((n) => filter === 'all' || (filter === 'unread' ? needsAttention(n) : filter === 'survey' ? isSurveyItem(n) : !isSurveyItem(n)))
+
+  /** Chưa có API đánh dấu hàng loạt: đánh dấu từng thông báo chưa đọc, cái nào lỗi thì giữ nguyên để bấm lại. */
+  const markAllRead = async () => {
+    if (!token || !items) return
+    setMarkingAll(true)
+    const targets = items.filter((n) => n.status !== 'read')
+    const results = await Promise.allSettled(targets.map((n) => markNotificationRead(token, n.id)))
+    const done = new Set(targets.filter((_, i) => results[i].status === 'fulfilled').map((n) => n.id))
+    setItems((list) => list?.map((x) => (done.has(x.id) ? { ...x, status: 'read' } : x)) ?? null)
+    if (done.size < targets.length) setError(`Có ${targets.length - done.size} thông báo chưa đánh dấu được, bấm lại để thử.`)
+    window.dispatchEvent(new Event('notifications:changed'))
+    setMarkingAll(false)
+  }
 
   return (
     <Page narrow>
@@ -39,12 +56,25 @@ export default function NotificationsPage() {
         breadcrumb={[{ label: 'Tài khoản', to: '/ho-so' }, { label: 'Thông báo' }]}
         title="Thông báo"
         subtitle={items ? (unread ? `${unread} thông báo chưa đọc` : 'Bạn đã đọc hết thông báo') : undefined}
+        actions={items?.some((n) => n.status !== 'read')
+          ? <Button variant="outline" size="sm" icon="done_all" disabled={markingAll} onClick={() => void markAllRead()}>{markingAll ? 'Đang đánh dấu…' : 'Đánh dấu tất cả đã đọc'}</Button>
+          : undefined}
       />
+      {items && items.length > 0 && (
+        <div className="flex flex-wrap gap-space-xs" role="group" aria-label="Lọc thông báo">
+          {([['all', 'Tất cả', items.length], ['unread', 'Chưa đọc', unread], ['offer', 'Ưu đãi', items.filter((n) => !isSurveyItem(n)).length], ['survey', 'Khảo sát', items.filter(isSurveyItem).length]] as const).map(([key, label, count]) => (
+            <Chip key={key} active={filter === key} onClick={() => setFilter(key)}>{label} ({count})</Chip>
+          ))}
+        </div>
+      )}
       {error && <Alert>{error}</Alert>}
       {!items && !error && <Loading />}
       {items?.length === 0 && <Card><EmptyState icon="notifications" title="Chưa có thông báo" description="Ưu đãi và lời mời khảo sát dành cho bạn sẽ xuất hiện tại đây." /></Card>}
+      {items && items.length > 0 && shown?.length === 0 && (
+        <Card><EmptyState icon="done_all" title="Không có thông báo nào ở mục này" description="Chọn “Tất cả” để xem lại mọi thông báo." /></Card>
+      )}
       <div className="space-y-space-sm">
-        {items?.map((n) => {
+        {shown?.map((n) => {
           const unreadItem = needsAttention(n)
           const isSurvey = n.referenceType === 'survey' && n.referenceId
           return (

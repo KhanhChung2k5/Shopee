@@ -1,14 +1,7 @@
 package com.chotomua.backend.modules.catalog;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
+import com.chotomua.backend.modules.catalog.dto.ProductVariantRequest;
+import com.chotomua.backend.modules.catalog.dto.ProductVariantResponse;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
@@ -18,6 +11,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class ProductVariantControllerTest {
 
@@ -40,8 +41,8 @@ class ProductVariantControllerTest {
         when(products.findById(productId)).thenReturn(Optional.of(product));
         when(variants.save(any(ProductVariant.class))).thenAnswer(call -> call.getArgument(0));
 
-        ProductVariantController.ProductVariantResponse black = controller.create(request(productId, "PS5-CTL-DS-BLACK", "1.8"));
-        ProductVariantController.ProductVariantResponse purple = controller.create(request(productId, "PS5-CTL-DS-PURPLE", "2.1"));
+        ProductVariantResponse black = controller.create(request(productId, "PS5-CTL-DS-BLACK", "1.8"));
+        ProductVariantResponse purple = controller.create(request(productId, "PS5-CTL-DS-PURPLE", "2.1"));
 
         ArgumentCaptor<ProductVariant> saved = ArgumentCaptor.forClass(ProductVariant.class);
         verify(variants, times(2)).save(saved.capture());
@@ -82,8 +83,8 @@ class ProductVariantControllerTest {
         verify(variants, never()).save(any(ProductVariant.class));
     }
 
-    private static ProductVariantController.ProductVariantRequest request(UUID productId, String sku, String price) {
-        return new ProductVariantController.ProductVariantRequest(productId, sku, null, new BigDecimal(price),
+    private static ProductVariantRequest request(UUID productId, String sku, String price) {
+        return new ProductVariantRequest(productId, sku, null, new BigDecimal(price),
                 null, null, null);
     }
 

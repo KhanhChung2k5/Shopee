@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { describeAttributes } from '../../lib/catalog'
+import { describeAttributes, formatVnd, resolveCatalogImageUrl } from '../../lib/catalog'
 import { variantLabel, type VariantOption } from '../variants'
 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
@@ -54,10 +54,16 @@ export default function VariantPicker({ variants, value, onChange, placeholder =
           {matches.length === 0 && <li className="px-space-sm py-2 font-body-md text-body-md text-on-surface-variant">Không có sản phẩm khớp</li>}
           {matches.map((variant) => (
             <li key={variant.id} role="option" aria-selected={variant.id === value}
-              className={`cursor-pointer px-space-sm py-1.5 hover:bg-surface-container ${variant.id === value ? 'bg-surface-container' : ''}`}
+              className={`flex cursor-pointer items-center gap-2 px-space-sm py-1.5 hover:bg-surface-container ${variant.id === value ? 'bg-surface-container' : ''}`}
               onMouseDown={(event) => { event.preventDefault(); pick(variant) }}>
-              <div className="font-body-md text-body-md text-on-surface">{variant.productName}{describeAttributes(variant.attributes) ? ` (${describeAttributes(variant.attributes)})` : ''}</div>
-              <small className="font-label-sm text-label-sm text-on-surface-variant">{variant.sku}</small>
+              {variant.imageUrl
+                ? <img src={resolveCatalogImageUrl(variant.imageUrl)} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-md bg-surface-container-low object-cover" />
+                : <span className="h-9 w-9 shrink-0 rounded-md bg-surface-container-high" />}
+              <span className="min-w-0 flex-1">
+                <span className="block font-body-md text-body-md text-on-surface">{variant.productName}{describeAttributes(variant.attributes) ? ` (${describeAttributes(variant.attributes)})` : ''}</span>
+                <small className="font-label-sm text-label-sm text-on-surface-variant">{variant.sku}</small>
+              </span>
+              {variant.price != null && <span className="whitespace-nowrap font-label-md text-label-md tabular-nums text-on-surface-variant">{formatVnd(variant.price)}</span>}
             </li>
           ))}
         </ul>

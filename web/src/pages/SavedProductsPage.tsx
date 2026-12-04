@@ -67,7 +67,7 @@ function SavedCard({ product, index, onRemove, removeLabel }: {
         </div>
         <div className="font-title-md text-title-md text-on-surface line-clamp-2 min-h-[2.5em]">{product.name}</div>
         {product.price != null && (
-          <div className="mt-1 font-price-md text-price-md text-primary">{formatPrice(product.price)}</div>
+          <div className="mt-1 font-price-md text-price-md text-sale">{formatPrice(product.price)}</div>
         )}
       </Link>
       <button type="button" onClick={onRemove} aria-label={removeLabel} title={removeLabel}

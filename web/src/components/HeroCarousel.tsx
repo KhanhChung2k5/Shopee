@@ -23,10 +23,10 @@ const SLIDE_COUNT = 3
 
 /** Medal colour per loyalty tier, for the membership card. */
 const TIER_COLOR: Record<string, string> = {
-  bronze: 'linear-gradient(135deg, #D08A4E, #8C4B1F)',
-  silver: 'linear-gradient(135deg, #D9DEE5, #8A94A3)',
-  gold: 'linear-gradient(135deg, #FFD54A, #C99400)',
-  diamond: 'linear-gradient(135deg, #8EE8FF, #2D7DD2)',
+  bronze: 'linear-gradient(135deg, #B58A6B, #8A6248)',
+  silver: 'linear-gradient(135deg, #B4C0CA, #7F8F9C)',
+  gold: 'linear-gradient(135deg, #D3B566, #A3833A)',
+  diamond: 'linear-gradient(135deg, #7DB9CC, #3B7F98)',
 }
 
 /**
@@ -140,7 +140,7 @@ export default function HeroCarousel() {
       {/* Side cards: a picture first and a few words, not paragraphs (the whole card is the link). */}
       <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-space-md">
         <a href="#gamer-club"
-          className="group relative overflow-hidden rounded-xl px-space-lg py-space-md shadow-sm min-h-[117px] flex flex-col justify-between bg-gradient-to-br from-[#FFF4D6] via-[#FFE7A8] to-[#F6C453] text-[#4A3300] hover:shadow-md transition-shadow">
+          className="group relative overflow-hidden rounded-xl px-space-lg py-space-md shadow-sm min-h-[117px] flex flex-col justify-between bg-tertiary-fixed text-on-tertiary-fixed hover:shadow-md transition-shadow">
           <div className="relative z-10">
             <h3 className="font-headline-md text-headline-md leading-tight">Tích điểm, lên hạng</h3>
             <div className="mt-0.5 font-title-md text-title-md">1 điểm / 10.000đ</div>
@@ -161,12 +161,12 @@ export default function HeroCarousel() {
         </a>
 
         <a href="#goi-y"
-          className="group relative overflow-hidden rounded-xl px-space-lg py-space-md shadow-sm min-h-[117px] flex flex-col justify-between bg-gradient-to-br from-[#E3F2FF] via-[#C9E4FF] to-[#8EC5FF] text-[#0B2A4A] hover:shadow-md transition-shadow">
+          className="group relative overflow-hidden rounded-xl px-space-lg py-space-md shadow-sm min-h-[117px] flex flex-col justify-between bg-primary-fixed text-on-primary-fixed hover:shadow-md transition-shadow">
           <div className="relative z-10 max-w-[58%]">
             <div className="font-headline-lg text-headline-lg font-black leading-none tracking-tight">FREESHIP</div>
             <div className="mt-1 font-title-md text-title-md">Mọi đơn hàng · COD</div>
           </div>
-          <span className="material-symbols-outlined relative z-10 text-[#0B4F8A] group-hover:translate-x-1 transition-transform" style={{ fontSize: 38, fontVariationSettings: "'FILL' 1" }}>local_shipping</span>
+          <span className="material-symbols-outlined relative z-10 text-primary group-hover:translate-x-1 transition-transform" style={{ fontSize: 38, fontVariationSettings: "'FILL' 1" }}>local_shipping</span>
           {/* Real best-sellers on the right, each on a white card so photos with a white background look intentional. */}
           <div className="absolute right-3 inset-y-3 w-[40%] pointer-events-none">
             {(slides ?? []).filter((s) => s.image).slice(0, 2).map((s, i) => (

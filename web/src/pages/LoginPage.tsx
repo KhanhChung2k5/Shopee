@@ -52,7 +52,7 @@ export default function LoginPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-margin md:px-margin-desktop py-space-xl">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-desktop items-stretch max-w-4xl mx-auto">
-        <div className="hidden lg:flex flex-col justify-between rounded-xl p-space-xl bg-gradient-to-br from-primary via-primary-container to-primary text-on-primary shadow-lg">
+        <div className="hidden lg:flex flex-col justify-between rounded-xl p-space-xl bg-primary text-on-primary dark:bg-primary-fixed dark:text-on-primary-fixed shadow-lg">
           <div className="space-y-space-sm">
             <p className="font-label-md text-label-md uppercase tracking-wider opacity-90">Chợ Tốt Mua</p>
             <h2 className="font-headline-xl text-headline-xl">Gaming gear chính hãng, giao nhanh tận tay.</h2>

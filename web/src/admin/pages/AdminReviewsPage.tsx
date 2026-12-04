@@ -46,7 +46,7 @@ interface IndustryOption {
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <span className="text-[#f59e0b] tracking-tight" aria-label={`${rating}/5 sao`}>
+    <span className="text-star tracking-tight" aria-label={`${rating}/5 sao`}>
       {'★'.repeat(rating)}<span className="text-outline-variant">{'★'.repeat(5 - rating)}</span>
     </span>
   )

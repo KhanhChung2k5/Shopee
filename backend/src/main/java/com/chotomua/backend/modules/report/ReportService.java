@@ -50,6 +50,31 @@ public class ReportService {
                 HAVING MAX(h.changed_at) >= :start AND MAX(h.changed_at) < :end
             )""";
 
+    /** Delivered lines net of discounts and returns, then summed per day for the three product types. */
+    private static final String TYPE_DAYS = """
+            , lines AS (
+                SELECT (d.delivered_at AT TIME ZONE '%s')::date AS day, d.id AS order_id, p.product_type,
+                       p.id AS product_id, p.name AS product_name,
+                       CASE WHEN r.id IS NULL THEN oi.quantity ELSE 0 END AS units,
+                       CASE WHEN d.subtotal_amount > 0 THEN oi.line_total * d.total_amount / d.subtotal_amount
+                            ELSE oi.line_total END - COALESCE(r.refund_amount, 0) AS revenue
+                FROM delivered d
+                JOIN order_items oi ON oi.order_id = d.id
+                JOIN product_variants pv ON pv.id = oi.variant_id
+                JOIN products p ON p.id = pv.product_id
+                LEFT JOIN refund_returns r ON r.order_item_id = oi.id AND r.kind = 'return' AND r.status = 'refunded'
+                WHERE p.product_type IN ('game_disc', 'controller', 'accessory')
+            ), type_days AS (
+                SELECT day, product_type,
+                       COUNT(DISTINCT order_id) AS orders,
+                       SUM(units) AS units,
+                       GREATEST(SUM(revenue), 0) AS revenue
+                FROM lines
+                GROUP BY day, product_type
+                HAVING SUM(units) > 0
+            )
+            """.formatted(TZ);
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public ReportService(NamedParameterJdbcTemplate jdbc) {
@@ -142,7 +167,8 @@ public class ReportService {
         return new RevenueReport(from, to, sum.orders(), sum.revenue(), sum.refunds(), sum.netRevenue(), sum.cogs(),
                 sum.grossProfit(), margin(sum.grossProfit(), sum.netRevenue()), sum.uncostedUnits(),
                 sum.importExpense(), totalExpense, sum.netCashFlow(), series,
-                topProducts(params), byCategory(params), categoryDays(params));
+                topProducts(params), byCategory(params), categoryDays(params), orderDays(params),
+                productDays(params), productMonths());
     }
 
     private List<RevenueReport.CategoryRow> byCategory(MapSqlParameterSource params) {
@@ -188,37 +214,72 @@ public class ReportService {
     }
 
     private List<RevenueReport.CategoryDay> categoryDays(MapSqlParameterSource params) {
-        return jdbc.query("WITH " + DELIVERED + """
-                , lines AS (
-                    SELECT (d.delivered_at AT TIME ZONE '%s')::date AS day,
-                           d.id AS order_id, oi.variant_id,
-                           CASE WHEN r.id IS NULL THEN oi.quantity ELSE 0 END AS units,
-                           CASE WHEN d.subtotal_amount > 0 THEN oi.line_total * d.total_amount / d.subtotal_amount
-                                ELSE oi.line_total END - COALESCE(r.refund_amount, 0) AS revenue
-                    FROM delivered d
-                    JOIN order_items oi ON oi.order_id = d.id
-                    LEFT JOIN refund_returns r ON r.order_item_id = oi.id AND r.kind = 'return' AND r.status = 'refunded'
-                )
-                SELECT l.day,
-                       COALESCE(p.category_id::text, 'uncategorized') AS category_id,
-                       COALESCE(MAX(cat.name), 'Chưa phân loại') AS category_name,
-                       COUNT(DISTINCT l.order_id) AS orders,
-                       SUM(l.units) AS units,
-                       GREATEST(SUM(l.revenue), 0) AS revenue
-                FROM lines l
-                JOIN product_variants pv ON pv.id = l.variant_id
-                JOIN products p ON p.id = pv.product_id
-                LEFT JOIN categories cat ON cat.id = p.category_id
-                GROUP BY l.day, COALESCE(p.category_id::text, 'uncategorized')
-                HAVING SUM(l.units) > 0
-                ORDER BY l.day, revenue DESC
-                """.formatted(TZ), params, (rs, i) -> new RevenueReport.CategoryDay(
+        return jdbc.query("WITH " + DELIVERED + TYPE_DAYS + """
+                SELECT day, product_type, revenue, orders, units
+                FROM type_days
+                ORDER BY day, product_type
+                """, params, (rs, i) -> new RevenueReport.CategoryDay(
                 rs.getDate("day").toLocalDate(),
-                rs.getString("category_id"),
-                rs.getString("category_name"),
+                rs.getString("product_type"),
+                // Two decimals, not whole đồng: days are summed later and must match the sum of their products.
+                rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP),
                 rs.getLong("orders"),
-                rs.getLong("units"),
-                rs.getBigDecimal("revenue").setScale(0, RoundingMode.HALF_UP)));
+                rs.getLong("units")));
+    }
+
+    /** The products behind {@link #categoryDays}: same lines, only for the day/type pairs shown there. */
+    private List<RevenueReport.ProductDay> productDays(MapSqlParameterSource params) {
+        return jdbc.query("WITH " + DELIVERED + TYPE_DAYS + """
+                SELECT l.day, l.product_id, l.product_name, l.product_type,
+                       SUM(l.revenue) AS revenue,
+                       COUNT(DISTINCT l.order_id) AS orders,
+                       SUM(l.units) AS units
+                FROM lines l
+                JOIN type_days t ON t.day = l.day AND t.product_type = l.product_type
+                GROUP BY l.day, l.product_id, l.product_name, l.product_type
+                ORDER BY l.day, l.product_name
+                """, params, (rs, i) -> new RevenueReport.ProductDay(
+                rs.getDate("day").toLocalDate(),
+                rs.getObject("product_id", UUID.class),
+                rs.getString("product_name"),
+                rs.getString("product_type"),
+                rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP),
+                rs.getLong("orders"),
+                rs.getLong("units")));
+    }
+
+    /** Same rules as {@link #productDays}, summed per month over all time instead of the report's dates. */
+    private List<RevenueReport.ProductMonth> productMonths() {
+        java.time.ZoneId zone = java.time.ZoneId.of(TZ);
+        MapSqlParameterSource allTime = new MapSqlParameterSource()
+                .addValue("start", LocalDate.of(2000, 1, 1).atStartOfDay(zone).toOffsetDateTime())
+                .addValue("end", LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toOffsetDateTime());
+        return jdbc.query("WITH " + DELIVERED + TYPE_DAYS + """
+                SELECT to_char(l.day, 'YYYY-MM') AS month, l.product_id, l.product_name, l.product_type,
+                       SUM(l.revenue) AS revenue,
+                       SUM(l.units) AS units
+                FROM lines l
+                JOIN type_days t ON t.day = l.day AND t.product_type = l.product_type
+                GROUP BY 1, l.product_id, l.product_name, l.product_type
+                ORDER BY 1, l.product_name
+                """, allTime, (rs, i) -> new RevenueReport.ProductMonth(
+                rs.getString("month"),
+                rs.getObject("product_id", UUID.class),
+                rs.getString("product_name"),
+                rs.getString("product_type"),
+                rs.getBigDecimal("revenue").setScale(2, RoundingMode.HALF_UP),
+                rs.getLong("units")));
+    }
+
+    private List<RevenueReport.OrderDay> orderDays(MapSqlParameterSource params) {
+        return jdbc.query("WITH " + DELIVERED + TYPE_DAYS + """
+                SELECT l.day, COUNT(DISTINCT l.order_id) AS orders
+                FROM lines l
+                JOIN type_days t ON t.day = l.day AND t.product_type = l.product_type
+                GROUP BY l.day
+                ORDER BY l.day
+                """, params, (rs, i) -> new RevenueReport.OrderDay(
+                rs.getDate("day").toLocalDate(), rs.getLong("orders")));
     }
 
     /**

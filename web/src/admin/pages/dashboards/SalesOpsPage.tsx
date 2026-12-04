@@ -5,10 +5,11 @@ import { downloadCsv } from '../../reports'
 import DonutChart from '../../components/DonutChart'
 import {
   CashFlowBarChart,
-  CategoryDrilldownPanel,
   ChartTableSplit,
   type CashFlowPoint,
 } from '../../components/AnalyticsWidgets'
+import { CategoryDrilldownPanel } from '../../components/CategoryDrilldownPanel'
+import { ProductPeriodPanel } from '../../components/ProductPeriodPanel'
 import { useReport, type SalesReport } from './dashboardApi'
 import { DashboardFilters } from './dashboardFilters'
 import { HBars, MonthLines, Note, Panel, Stats, Status } from './dashboardUi'
@@ -40,10 +41,10 @@ const STAGE: Record<string, string> = {
 }
 
 const METHOD_COLOR: Record<string, string> = {
-  bank_transfer: '#0284c7',
-  cod: '#f97316',
-  wallet: '#ca8a04',
-  unknown: '#64748b',
+  bank_transfer: '#2e7cb0',
+  cod: '#d0694c',
+  wallet: '#b08a3c',
+  unknown: '#7a8c97',
 }
 
 function yoyText(value: number | null | undefined) {
@@ -237,20 +238,20 @@ export default function SalesOpsPage() {
                       {cashFlowPoints.map((pt) => (
                         <tr key={pt.key}>
                           <td className="font-medium">{pt.label}</td>
-                          <td className="text-right tabular-nums text-emerald-700 font-medium">{formatVnd(pt.income)}</td>
-                          <td className="text-right tabular-nums text-red-600">{formatVnd(pt.importExpense)}</td>
+                          <td className="text-right tabular-nums text-secondary font-medium">{formatVnd(pt.income)}</td>
+                          <td className="text-right tabular-nums text-error">{formatVnd(pt.importExpense)}</td>
                           <td className="text-right tabular-nums text-on-surface-variant">{formatVnd(pt.refunds)}</td>
-                          <td className={`text-right tabular-nums font-semibold ${pt.net >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                          <td className={`text-right tabular-nums font-semibold ${pt.net >= 0 ? 'text-secondary' : 'text-error'}`}>
                             {pt.net >= 0 ? '+' : ''}{formatVnd(pt.net)}
                           </td>
                         </tr>
                       ))}
                       <tr className="border-t-2 border-line bg-surface-container-low/60 font-bold">
                         <td>Tổng kỳ</td>
-                        <td className="text-right tabular-nums text-emerald-700">{formatVnd(data.collected)}</td>
-                        <td className="text-right tabular-nums text-red-600">{formatVnd(totalImport)}</td>
+                        <td className="text-right tabular-nums text-secondary">{formatVnd(data.collected)}</td>
+                        <td className="text-right tabular-nums text-error">{formatVnd(totalImport)}</td>
                         <td className="text-right tabular-nums">{formatVnd(data.refundedAmount)}</td>
-                        <td className={`text-right tabular-nums ${netCash >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+                        <td className={`text-right tabular-nums ${netCash >= 0 ? 'text-secondary' : 'text-error'}`}>
                           {netCash >= 0 ? '+' : ''}{formatVnd(netCash)}
                         </td>
                       </tr>
@@ -263,9 +264,16 @@ export default function SalesOpsPage() {
 
           {/* 3. Doanh thu theo từng danh mục (Drilldown Quý -> Tháng -> Tuần) + Table kế bên */}
           <CategoryDrilldownPanel
+            key={`${data.from}_${data.to}`}
             title="Doanh thu theo từng danh mục (Drilldown Quý → Tháng → Tuần)"
+            from={data.from}
+            to={data.to}
             days={data.categoryDays ?? []}
+            orderDays={data.orderDays ?? []}
+            productDays={data.productDays ?? []}
           />
+
+          <ProductPeriodPanel months={data.productMonths ?? []} />
 
           {/* 4. Giá trị hàng theo loại sản phẩm + Bảng AOV kế bên */}
           <Panel title="Giá trị hàng & AOV theo loại sản phẩm">
@@ -314,7 +322,7 @@ export default function SalesOpsPage() {
                       segments={[...methodCounts.entries()].map(([method, count]) => ({
                         label: METHOD[method] ?? method,
                         value: count,
-                        color: METHOD_COLOR[method] ?? '#64748b',
+                        color: METHOD_COLOR[method] ?? '#7a8c97',
                       }))}
                     />
                   )}

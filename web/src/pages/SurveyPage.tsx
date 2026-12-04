@@ -107,7 +107,7 @@ export default function SurveyPage() {
                   <div className="flex flex-wrap items-center gap-x-space-md gap-y-1">
                     <div className="flex gap-1" role="radiogroup" aria-label={q.questionText}>
                       {[1, 2, 3, 4, 5].map((star) => (
-                        <button key={star} type="button" role="radio" aria-label={`${star} sao, ${RATING_LABEL[star - 1]}`} aria-checked={rating === star} className="text-primary cursor-pointer hover:scale-110 transition-transform"
+                        <button key={star} type="button" role="radio" aria-label={`${star} sao, ${RATING_LABEL[star - 1]}`} aria-checked={rating === star} className="text-star cursor-pointer hover:scale-110 transition-transform"
                           onClick={() => setAnswer(q.id, String(star))}>
                           <span className="material-symbols-outlined text-4xl" style={rating >= star ? { fontVariationSettings: "'FILL' 1" } : undefined}>star</span>
                         </button>

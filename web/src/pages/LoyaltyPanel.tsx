@@ -36,7 +36,7 @@ export default function LoyaltyPanel({ token }: { token: string }) {
   return (
     <>
       <Card as="section" className="!p-0 overflow-hidden">
-        <div className="bg-gradient-to-r from-inverse-surface via-inverse-surface to-on-surface-variant text-inverse-on-surface p-space-lg space-y-space-xs">
+        <div className="bg-inverse-surface text-inverse-on-surface p-space-lg space-y-space-xs">
           <p className="flex items-center gap-space-xs font-title-md text-title-md opacity-90">
             <span className="material-symbols-outlined text-primary-fixed-dim" style={{ fontVariationSettings: "'FILL' 1" }}>loyalty</span>
             Điểm thành viên

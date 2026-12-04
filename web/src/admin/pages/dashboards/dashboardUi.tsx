@@ -11,7 +11,7 @@ export function Stats({ items }: { items: { label: string; value: string; hint?:
       {items.map((item) => (
         <div key={item.label} className={a.card}>
           <div className={a.statLabel}>{item.label}</div>
-          <div className={`${a.statValue} ${item.tone === 'up' ? 'text-emerald-700' : item.tone === 'down' ? 'text-red-600' : ''}`}>{item.value}</div>
+          <div className={`${a.statValue} ${item.tone === 'up' ? 'text-secondary' : item.tone === 'down' ? 'text-error' : ''}`}>{item.value}</div>
           {item.hint && <p className="mt-1 font-body-md text-body-md text-on-surface-variant">{item.hint}</p>}
         </div>
       ))}
@@ -247,17 +247,17 @@ export function MonthLines({ months }: { months: { label: string; net: number; c
       if (!hitsEarlier || baseline - 13 < 14) break
       baseline -= 13
     }
-    markers.push({ index, direction: change.direction, text: change.text, color: change.direction === 'up' ? '#15803d' : '#b91c1c', baseline, left, width: labelWidth })
+    markers.push({ index, direction: change.direction, text: change.text, color: change.direction === 'up' ? 'var(--st-secondary)' : 'var(--st-error)', baseline, left, width: labelWidth })
   })
 
   return (
     <div>
       <div className="flex flex-wrap gap-space-md mb-space-sm font-label-md text-label-md text-on-surface-variant">
-        <Legend color="#15803d" label="Thuần sản phẩm" />
-        <Legend color="#7c3aed" label="Số thu" />
+        <Legend color="var(--st-primary)" label="Thuần sản phẩm" />
+        <Legend color="#8aa4c0" label="Số thu" />
         <span className="inline-flex items-center gap-1">
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <polygon points="5,1 9,9 1,9" fill="#15803d" />
+            <polygon points="5,1 9,9 1,9" fill="var(--st-secondary)" />
           </svg>
           MoM doanh thu thuần
         </span>
@@ -266,33 +266,33 @@ export function MonthLines({ months }: { months: { label: string; net: number; c
         <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block h-auto w-full" style={{ minWidth: width }} role="img" aria-label="Doanh thu thuần và số thu theo tháng">
           {ticks.map((tick) => (
             <g key={tick}>
-              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="var(--st-line, #e7e5e4)" strokeWidth="1" />
-              <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="12" fill="#78716c">{axisMoney(tick)}</text>
+              <line x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} stroke="var(--st-line, #dde6eb)" strokeWidth="1" />
+              <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end" fontSize="12" fill="var(--st-outline)">{axisMoney(tick)}</text>
             </g>
           ))}
-          <line x1={pad.left} x2={pad.left} y1={pad.top} y2={pad.top + innerH} stroke="#d6d3d1" strokeWidth="1" />
-          <path d={line('collected')} fill="none" stroke="#7c3aed" strokeWidth="2" />
-          <path d={line('net')} fill="none" stroke="#15803d" strokeWidth="2.5" />
+          <line x1={pad.left} x2={pad.left} y1={pad.top} y2={pad.top + innerH} stroke="var(--st-outline-variant)" strokeWidth="1" />
+          <path d={line('collected')} fill="none" stroke="#8aa4c0" strokeWidth="2" strokeDasharray="5 4" />
+          <path d={line('net')} fill="none" stroke="var(--st-primary)" strokeWidth="2.5" />
           {months.map((month, index) => {
             const marker = markers.find((item) => item.index === index)
             return (
               <g key={month.label}>
-                <circle cx={x(index)} cy={y(month.collected)} r="3.5" fill="#7c3aed">
+                <circle cx={x(index)} cy={y(month.collected)} r="3.5" fill="#8aa4c0">
                   <title>{`Số thu ${month.label}: ${month.collected.toLocaleString('vi-VN')} ₫`}</title>
                 </circle>
-                <circle cx={x(index)} cy={y(month.net)} r="4" fill="#15803d">
+                <circle cx={x(index)} cy={y(month.net)} r="4" fill="var(--st-primary)">
                   <title>{`Doanh thu thuần ${month.label}: ${month.net.toLocaleString('vi-VN')} ₫`}</title>
                 </circle>
                 {marker && (
                   <g aria-label={`MoM ${month.label}: ${marker.text}`}>
-                    <polygon points={trianglePoints(marker.left, marker.baseline, marker.direction === 'up')} fill="#fff" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
+                    <polygon points={trianglePoints(marker.left, marker.baseline, marker.direction === 'up')} fill="var(--st-surface-container-lowest)" stroke="var(--st-surface-container-lowest)" strokeWidth="3" strokeLinejoin="round" />
                     <polygon points={trianglePoints(marker.left, marker.baseline, marker.direction === 'up')} fill={marker.color} />
-                    <text x={marker.left + 12} y={marker.baseline} fontSize="11" fontWeight="600" fill={marker.color} stroke="#fff" strokeWidth="2.5" paintOrder="stroke">
+                    <text x={marker.left + 12} y={marker.baseline} fontSize="11" fontWeight="600" fill={marker.color} stroke="var(--st-surface-container-lowest)" strokeWidth="2.5" paintOrder="stroke">
                       {marker.text}
                     </text>
                   </g>
                 )}
-                <text x={x(index)} y={height - 10} textAnchor="middle" fontSize="12" fill="#78716c">{month.label}</text>
+                <text x={x(index)} y={height - 10} textAnchor="middle" fontSize="12" fill="var(--st-outline)">{month.label}</text>
               </g>
             )
           })}

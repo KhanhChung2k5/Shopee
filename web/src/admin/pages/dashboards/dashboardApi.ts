@@ -26,10 +26,29 @@ export interface SalesCategoryRow {
 
 export interface SalesCategoryDay {
   day: string
-  categoryId: string
-  categoryName: string
+  productType: string
   revenue: number
   orders: number
+  units: number
+}
+
+export interface SalesProductDay {
+  day: string
+  productId: string
+  productName: string
+  productType: string
+  revenue: number
+  orders: number
+  units: number
+}
+
+export interface SalesProductMonth {
+  /** YYYY-MM */
+  month: string
+  productId: string
+  productName: string
+  productType: string
+  revenue: number
   units: number
 }
 
@@ -54,6 +73,9 @@ export interface SalesReport {
   byProductType: { productType: string; merchandise: number; orders: number; aov: number }[]
   byCategory: SalesCategoryRow[]
   categoryDays: SalesCategoryDay[]
+  orderDays: { day: string; orders: number }[]
+  productDays: SalesProductDay[]
+  productMonths: SalesProductMonth[]
   payments: { method: string; status: string; count: number; amount: number }[]
   refundReasons: { kind: string; reason: string; count: number; amount: number }[]
   stages: { fromStatus: string; toStatus: string; avgHours: number | null; orders: number }[]

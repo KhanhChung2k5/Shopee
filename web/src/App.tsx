@@ -49,12 +49,13 @@ import RequireStaff from './components/RequireStaff'
 import RequireDepartment from './components/RequireDepartment'
 import MobileNav from './components/MobileNav'
 import SavedProductsPage from './pages/SavedProductsPage'
-import { useRestoreScroll, useShoppingTrail } from './lib/shoppingTrail'
+import { useRestoreScroll, useScrollMemory, useShoppingTrail } from './lib/shoppingTrail'
 
 /** Remembers where the buyer was shopping, and scrolls back there for "Tiếp tục mua sắm". */
 function ShoppingTrail() {
   useShoppingTrail()
   useRestoreScroll()
+  useScrollMemory()
   return null
 }
 

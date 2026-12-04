@@ -6,6 +6,7 @@ import { formatVnd } from '../lib/catalog'
 import { apiFetch, ApiError } from '../lib/api'
 import { SHIPMENT_LABEL, STATUS_LABEL, STATUS_TONE, formatOrderDate as formatDate, type OrderStatus } from '../lib/orderStatus'
 import { useAuth } from '../state/AuthContext'
+import { useDialog } from '../state/DialogContext'
 import type { Refund } from '../lib/refunds'
 import { CancellationRefundCard, ItemRefund } from './OrderRefunds'
 import { fetchOrderInvoices, invoiceDate, type OrderInvoices } from '../lib/invoices'
@@ -466,7 +467,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 
 function Stars({ value }: { value: number }) {
   return (
-    <span className="flex text-primary" aria-label={`${value} sao`}>
+    <span className="flex text-star" aria-label={`${value} sao`}>
       {[1, 2, 3, 4, 5].map((star) => (
         <span key={star} aria-hidden="true" className="material-symbols-outlined text-base" style={star <= value ? { fontVariationSettings: "'FILL' 1" } : undefined}>star</span>
       ))}
@@ -491,6 +492,7 @@ function OrderItemReview({ line, deadline, orderItemId, productName, token, onCh
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const { confirm } = useDialog()
   const [error, setError] = useState<string | null>(null)
   const until = deadline ? new Date(deadline).toLocaleDateString('vi-VN') : null
 
@@ -523,7 +525,9 @@ function OrderItemReview({ line, deadline, orderItemId, productName, token, onCh
   }
 
   const remove = async () => {
-    if (!review || !window.confirm(`Xoá đánh giá của bạn về ${productName}?`)) return
+    if (!review || !(await confirm({
+      title: 'Xoá đánh giá', message: <>Xoá đánh giá của bạn về <strong>{productName}</strong>?</>, confirmLabel: 'Xoá', tone: 'danger',
+    }))) return
     setSubmitting(true)
     try {
       await apiFetch<void>(`/reviews/${review.id}`, { method: 'DELETE' }, token)

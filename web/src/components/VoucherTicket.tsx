@@ -41,7 +41,7 @@ export default function VoucherTicket({ voucher, now, action }: {
         {voucher.usedPercent != null && (
           <div className="pt-0.5" aria-label={`Đã dùng ${voucher.usedPercent}%`}>
             <div className="h-1.5 w-full rounded-full bg-surface-container-high overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-error" style={{ width: `${Math.max(voucher.usedPercent, 3)}%` }} />
+              <div className="h-full rounded-full bg-sale" style={{ width: `${Math.max(voucher.usedPercent, 3)}%` }} />
             </div>
             <p className="mt-0.5 font-label-sm text-label-sm text-error">
               Đã dùng {voucher.usedPercent}%{voucher.usedPercent >= 80 ? ', sắp hết' : ''}

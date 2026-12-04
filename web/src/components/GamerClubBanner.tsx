@@ -10,7 +10,7 @@ export default function GamerClubBanner() {
   return (
     <section
       id="gamer-club"
-      className="rounded-xl bg-gradient-to-r from-inverse-surface via-inverse-surface to-on-surface-variant p-space-xl text-inverse-on-surface shadow-md flex flex-col lg:flex-row items-center justify-between gap-space-lg scroll-mt-44"
+      className="rounded-xl bg-inverse-surface p-space-xl text-inverse-on-surface shadow-md flex flex-col lg:flex-row items-center justify-between gap-space-lg scroll-mt-44"
     >
       <div className="space-y-space-xs max-w-xl">
         <div className="flex items-center gap-space-xs text-primary-fixed">

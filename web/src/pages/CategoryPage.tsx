@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { pageItems } from '../lib/pagination'
 import { useParams, useSearchParams } from 'react-router-dom'
 import CatalogProductGrid from '../components/CatalogProductGrid'
 import { Alert, Button, Card, Loading, Page, PageHeader, inputClass } from '../components/ui'
@@ -144,10 +145,13 @@ export default function CategoryPage() {
           Hiển thị {filtered.length === 0 ? 0 : page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} trong {filtered.length} sản phẩm
         </p>
         <CatalogProductGrid products={visible} />
-        {pageCount > 1 && <nav className="flex items-center justify-center gap-space-md" aria-label="Phân trang">
-          <Button variant="outline" icon="chevron_left" disabled={page === 0} onClick={() => goToPage(page - 1)}>Trước</Button>
-          <span className="font-title-md text-title-md text-on-surface">Trang {page + 1}/{pageCount}</span>
-          <Button variant="outline" disabled={page + 1 >= pageCount} onClick={() => goToPage(page + 1)}>
+        {pageCount > 1 && <nav className="flex flex-wrap items-center justify-center gap-1.5" aria-label="Phân trang">
+          <Button variant="outline" icon="chevron_left" disabled={page === 0} aria-label="Trang trước" onClick={() => goToPage(page - 1)}>Trước</Button>
+          {pageItems(page + 1, pageCount).map((p, i) => (p === null
+            ? <span key={`gap${i}`} className="px-1 text-on-surface-variant" aria-hidden="true">…</span>
+            : <Button key={p} variant={p === page + 1 ? 'primary' : 'outline'} aria-current={p === page + 1 ? 'page' : undefined}
+                className="!min-w-10 !px-3" onClick={() => goToPage(p - 1)}>{p}</Button>))}
+          <Button variant="outline" disabled={page + 1 >= pageCount} aria-label="Trang sau" onClick={() => goToPage(page + 1)}>
             Tiếp <span className="material-symbols-outlined text-base">chevron_right</span>
           </Button>
         </nav>}

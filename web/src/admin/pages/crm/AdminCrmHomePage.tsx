@@ -14,8 +14,8 @@ const CSAT_TARGET = 3.5
 const SLA_TARGET = 90
 const BLOCKS = 22
 
-const HATCH: CSSProperties = { backgroundImage: 'repeating-linear-gradient(-45deg, #d6d3d1 0 1px, #f3f1ee 1px 4px)' }
-const HATCH_DARK: CSSProperties = { backgroundImage: 'repeating-linear-gradient(-45deg, #3a3f48 0 1px, #2a2e35 1px 5px)' }
+const HATCH: CSSProperties = { backgroundImage: 'repeating-linear-gradient(-45deg, #c2d0d8 0 1px, #eef3f6 1px 4px)' }
+const HATCH_DARK: CSSProperties = { backgroundImage: 'repeating-linear-gradient(-45deg, #35505c 0 1px, #213944 1px 5px)' }
 const STRIPE: CSSProperties = {
   backgroundColor: 'rgba(255,255,255,.28)',
   backgroundImage: 'repeating-linear-gradient(135deg, rgba(255,255,255,.7) 0 3px, transparent 3px 7px)',
@@ -76,14 +76,14 @@ function Delta({ value }: { value: number | null }) {
   if (value == null) return null
   const up = value >= 0
   return (
-    <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-label-sm text-label-sm font-semibold ${up ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-600'}`}>
+    <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-label-sm text-label-sm font-semibold ${up ? 'bg-secondary-container text-secondary' : 'bg-error-container text-error'}`}>
       {up ? '↑' : '↓'} {formatNum(Math.abs(value))}
     </span>
   )
 }
 
 function Pill({ children, tone }: { children: ReactNode; tone: 'info' | 'danger' | 'ok' }) {
-  const toneClass = tone === 'danger' ? 'bg-rose-50 text-rose-600' : tone === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-sky-50 text-sky-700'
+  const toneClass = tone === 'danger' ? 'bg-error-container text-error' : tone === 'ok' ? 'bg-secondary-container text-secondary' : 'bg-tertiary-fixed text-on-tertiary-fixed'
   return <span className={`rounded-full px-2 py-0.5 font-label-sm text-label-sm font-semibold ${toneClass}`}>{children}</span>
 }
 
@@ -91,11 +91,11 @@ function Donut({ percent }: { percent: number }) {
   const radius = 42
   const circumference = 2 * Math.PI * radius
   const offset = circumference * (1 - Math.min(100, Math.max(0, percent)) / 100)
-  const stroke = percent >= SLA_TARGET ? '#12a37f' : percent === 0 ? '#e7e5e4' : '#f43f5e'
+  const stroke = percent >= SLA_TARGET ? '#3a8f6e' : percent === 0 ? '#dde6eb' : '#c2566a'
   return (
     <div className="relative mx-auto h-36 w-36">
       <svg viewBox="0 0 120 120" className="h-full w-full">
-        <circle cx="60" cy="60" r={radius} fill="none" stroke="#eeeae6" strokeWidth="12" />
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="#e6edf1" strokeWidth="12" />
         <circle cx="60" cy="60" r={radius} fill="none" stroke={stroke} strokeWidth="12" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} transform="rotate(-90 60 60)" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -156,7 +156,7 @@ export default function AdminCrmHomePage() {
   const priorityTotal = Math.max(1, high + normal + low)
   const ticketParts = [
     { label: 'Mở', value: fresh.length, className: 'bg-white', stripe: false },
-    { label: 'Đang xử lý', value: working.length, className: 'bg-cyan-300', stripe: false },
+    { label: 'Đang xử lý', value: working.length, className: 'bg-[#8fc9d8]', stripe: false },
     { label: 'Đã đóng', value: closed.length, className: '', stripe: true },
   ]
   const attention = [...openItems].sort((a, b) => Number(b.slaState === 'breached') - Number(a.slaState === 'breached'))
@@ -202,7 +202,7 @@ export default function AdminCrmHomePage() {
   }, [report])
 
   const link = (path: string, label: string) => canAccessSection(path, department)
-    ? <Link className="font-label-md text-label-md text-sky-600" to={path}>{label}</Link>
+    ? <Link className="font-label-md text-label-md text-primary" to={path}>{label}</Link>
     : null
 
   return (
@@ -219,7 +219,7 @@ export default function AdminCrmHomePage() {
           <div className={`${a.card} rounded-2xl font-body-md text-body-md text-on-surface-variant`}>Ticket và hàng đợi hỗ trợ do bộ phận CSKH xử lý.</div>
         ) : (<>
         <div className="grid grid-cols-1 gap-space-md lg:grid-cols-3">
-          <div className="overflow-hidden rounded-2xl bg-[#2f6bff] p-space-lg text-white">
+          <div className="overflow-hidden rounded-2xl bg-[#1f6477] p-space-lg text-white">
             <div className="flex items-center gap-space-sm">
               <div className="font-label-md text-label-md text-white/80">Cần xử lý</div>
               {live && <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 font-label-sm text-label-sm font-semibold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />LIVE</span>}
@@ -252,10 +252,10 @@ export default function AdminCrmHomePage() {
           <div className={`${a.card} rounded-2xl`}>
             <div className="flex items-center justify-between"><span className="font-title-md text-title-md text-on-surface">Hiệu suất SLA</span><span className="font-label-md text-label-md text-on-surface-variant">Mục tiêu {SLA_TARGET}%</span></div>
             <Donut percent={items ? slaPercent : 0} />
-            <p className={`mb-space-md text-center font-label-md text-label-md ${slaPercent < SLA_TARGET ? 'text-rose-600' : 'text-on-surface-variant'}`}>
+            <p className={`mb-space-md text-center font-label-md text-label-md ${slaPercent < SLA_TARGET ? 'text-error' : 'text-on-surface-variant'}`}>
               {openItems.length === 0 ? 'Không có hội thoại đang mở' : slaPercent < SLA_TARGET ? `Dưới mục tiêu ${SLA_TARGET}% · ${breached.length} ticket trễ` : `Đạt mục tiêu ${SLA_TARGET}%`}
             </p>
-            {[['Đúng hạn', onTime, 'bg-neutral-300'], ['Vượt SLA', breached.length, 'bg-rose-500']].map(([label, value, color]) => {
+            {[['Đúng hạn', onTime, 'bg-neutral-300'], ['Vượt SLA', breached.length, 'bg-[#c2566a]']].map(([label, value, color]) => {
               const count = Number(value)
               const share = openItems.length === 0 ? 0 : Math.round((count / openItems.length) * 100)
               return (
@@ -270,7 +270,7 @@ export default function AdminCrmHomePage() {
 
           <div className={`${a.card} rounded-2xl`}>
             <div className="flex items-center justify-between"><span className="font-title-md text-title-md text-on-surface">Mức ưu tiên</span><span className="font-label-md text-label-md text-on-surface-variant">Chưa đóng</span></div>
-            {[['Cao', high, 'bg-rose-500'], ['Thường', normal, 'bg-neutral-300'], ['Thấp', low, 'bg-neutral-200']].map(([label, value, color]) => {
+            {[['Cao', high, 'bg-[#c2566a]'], ['Thường', normal, 'bg-neutral-300'], ['Thấp', low, 'bg-neutral-200']].map(([label, value, color]) => {
               const count = Number(value)
               const share = openItems.length === 0 ? 0 : Math.round((count / priorityTotal) * 100)
               return (
@@ -346,7 +346,7 @@ export default function AdminCrmHomePage() {
                       <span className="truncate">{survey.title}</span>
                       <span className="flex shrink-0 items-center gap-1">{survey.stats?.completionPercent ?? 0}% <Delta value={deltaOf(responseValues[index] ?? null, responseValues[index + 1] ?? null)} /></span>
                     </div>
-                    <BlockMeter percent={survey.stats?.completionPercent ?? 0} filledClass="bg-[#3b6cff]" />
+                    <BlockMeter percent={survey.stats?.completionPercent ?? 0} filledClass="bg-primary" />
                   </div>
                 ))}
               </>
@@ -371,7 +371,7 @@ export default function AdminCrmHomePage() {
                         <span className="truncate">{survey.title}</span>
                         <span className="flex shrink-0 items-center gap-1">{score == null ? '—' : formatNum(score, 2)} <Delta value={deltaOf(score, csatValues[index + 1] ?? null)} /></span>
                       </div>
-                      <BlockMeter percent={width} filledClass="bg-[#12a37f]" />
+                      <BlockMeter percent={width} filledClass="bg-secondary" />
                     </div>
                   )
                 })}
@@ -385,19 +385,19 @@ export default function AdminCrmHomePage() {
               <>
                 <div className="mt-space-sm flex items-end gap-space-sm">
                   <div className="text-5xl font-bold tracking-tight">{campaigns ? `${sentDone}/${mailCampaigns.length}` : '…'}</div>
-                  {campaigns && mailCampaigns.length > 0 && sentDone === mailCampaigns.length && <span className="mb-2 rounded-full bg-sky-50 px-2 py-0.5 font-label-sm text-label-sm font-semibold text-sky-700">Đã gửi hết</span>}
+                  {campaigns && mailCampaigns.length > 0 && sentDone === mailCampaigns.length && <span className="mb-2 rounded-full bg-tertiary-fixed px-2 py-0.5 font-label-sm text-label-sm font-semibold text-on-tertiary-fixed">Đã gửi hết</span>}
                 </div>
                 <p className="mb-space-md font-label-md text-label-md text-on-surface-variant">{allLetters} thư đã phát trên {mailCampaigns.length} chiến dịch</p>
                 <div className="grid grid-cols-12 gap-1.5">
                   {Array.from({ length: squares }, (_, index) => (
-                    <span key={index} className={`h-4 rounded-[3px] ${index < Math.min(squares, allLetters) ? 'bg-[#3b6cff]' : 'bg-surface-container'}`} />
+                    <span key={index} className={`h-4 rounded-[3px] ${index < Math.min(squares, allLetters) ? 'bg-primary' : 'bg-surface-container'}`} />
                   ))}
                 </div>
               </>
             )}
           </div>
 
-          <div className="rounded-2xl bg-[#171a1f] p-space-lg text-white lg:col-span-2">
+          <div className="rounded-2xl bg-[#172a33] p-space-lg text-white lg:col-span-2">
             <div className="font-title-md text-title-md text-white/80">Tỷ lệ mở thư</div>
             {campaignDenied ? <p className="mt-space-md text-white/70">Chiến dịch do bộ phận Kinh doanh theo dõi.</p> : (
               <>
@@ -417,7 +417,7 @@ export default function AdminCrmHomePage() {
                       <span>{formatNum(openRateOf(campaign))}%</span>
                     </div>
                     <div className="h-3 overflow-hidden rounded-full" style={HATCH_DARK}>
-                      <div className="h-full bg-sky-400" style={{ width: `${openRateOf(campaign)}%` }} />
+                      <div className="h-full bg-[#8fc9d8]" style={{ width: `${openRateOf(campaign)}%` }} />
                     </div>
                   </div>
                 ))}
@@ -430,7 +430,7 @@ export default function AdminCrmHomePage() {
             {reportDenied ? <p className="mt-space-md font-body-md text-body-md text-on-surface-variant">Hồ sơ khách do bộ phận CSKH theo dõi.</p> : (<>
             <div className="mb-space-md grid grid-cols-3 gap-space-sm">
               {[['Khách', report?.totalCustomers ?? '…'], ['Champions', rfm.champions ?? 0], ['At Risk', rfm.at_risk ?? 0]].map(([label, value]) => (
-                <div key={label as string} className="rounded-xl bg-[#f6f1ea] px-space-sm py-space-sm">
+                <div key={label as string} className="rounded-xl bg-surface-container-low px-space-sm py-space-sm">
                   <div className="font-label-sm text-label-sm text-on-surface-variant">{label}</div>
                   <div className="text-2xl font-bold">{value}</div>
                 </div>
